@@ -10,20 +10,20 @@ class Message
     public string $messageType;  // methodCall / methodResponse / fault
     public int|string $faultCode;
     public string $faultString;
-    public string $methodName;
-    public array $params;
+    public ?string $methodName = null;
+    public array $params = [];
 
     // Current variable stacks
-    private array $_arraystructs = [];   // The stack used to keep track of the current array/struct
-    private array $_arraystructstypes = []; // Stack keeping track of if things are structs or array
-    private array $_currentStructName = [];  // A stack as well
-    private string $_currentTagContents = '';
+    private array $containerStack = [];   // The stack used to keep track of the current array/struct
+    private array $containerTypeStack = []; // Stack keeping track of if things are structs or array
+    private array $structNameStack = [];  // A stack as well
+    private string $currentTagContents = '';
     // The XML parser
-    private \XMLParser $_parser;
+    private \XMLParser $parser;
 
     public function __construct(string $message)
     {
-        $this->message =& $message;
+        $this->message = $message;
     }
 
     public function parse(): bool
@@ -58,12 +58,12 @@ class Message
             return false;
         }
 
-        $this->_parser = xml_parser_create();
+        $this->parser = xml_parser_create();
         // Set XML parser to take the case of tags in to account
-        xml_parser_set_option($this->_parser, XML_OPTION_CASE_FOLDING, false);
+        xml_parser_set_option($this->parser, XML_OPTION_CASE_FOLDING, false);
         // Set XML parser callback functions
-        xml_set_element_handler($this->_parser, [$this, 'tagOpen'], [$this, 'tagClose']);
-        xml_set_character_data_handler($this->_parser, [$this, 'cdata']);
+        xml_set_element_handler($this->parser, [$this, 'tagOpen'], [$this, 'tagClose']);
+        xml_set_character_data_handler($this->parser, [$this, 'cdata']);
         $chunk_size = 262144; // 256Kb, parse in chunks to avoid the RAM usage on very large messages
         $final = false;
         do {
@@ -72,14 +72,14 @@ class Message
             }
             $part = substr($this->message, 0, $chunk_size);
             $this->message = substr($this->message, $chunk_size);
-            if (!xml_parse($this->_parser, $part, $final)) {
+            if (!xml_parse($this->parser, $part, $final)) {
                 return false;
             }
             if ($final) {
                 break;
             }
         } while (true);
-        xml_parser_free($this->_parser);
+        unset($this->parser);
 
         // Grab the error messages, if any
         if ($this->messageType === 'fault') {
@@ -94,7 +94,7 @@ class Message
      */
     public function tagOpen(\XMLParser $parser, string $tag, array $attributes): void
     {
-        $this->_currentTagContents = '';
+        $this->currentTagContents = '';
         switch ($tag) {
             case 'methodCall':
             case 'methodResponse':
@@ -103,12 +103,12 @@ class Message
                 break;
             /* Deal with stacks of arrays and structs */
             case 'data':    // data is to all intents and purposes more interesting than array
-                $this->_arraystructstypes[] = 'array';
-                $this->_arraystructs[] = [];
+                $this->containerTypeStack[] = 'array';
+                $this->containerStack[] = [];
                 break;
             case 'struct':
-                $this->_arraystructstypes[] = 'struct';
-                $this->_arraystructs[] = [];
+                $this->containerTypeStack[] = 'struct';
+                $this->containerStack[] = [];
                 break;
         }
     }
@@ -118,7 +118,7 @@ class Message
      */
     public function cdata(\XMLParser $parser, string $cdata): void
     {
-        $this->_currentTagContents .= $cdata;
+        $this->currentTagContents .= $cdata;
     }
 
     /**
@@ -131,70 +131,70 @@ class Message
         switch ($tag) {
             case 'int':
             case 'i4':
-                $value = (int)trim($this->_currentTagContents);
+                $value = (int)trim($this->currentTagContents);
                 $valueFlag = true;
                 break;
             case 'double':
-                $value = (float)trim($this->_currentTagContents);
+                $value = (float)trim($this->currentTagContents);
                 $valueFlag = true;
                 break;
             case 'string':
-                $value = (string)($this->_currentTagContents);
+                $value = (string)($this->currentTagContents);
                 $valueFlag = true;
                 break;
             case 'dateTime.iso8601':
-                $value = new Date(trim($this->_currentTagContents));
+                $value = new Date(trim($this->currentTagContents));
                 $valueFlag = true;
                 break;
             case 'value':
                 // "If no type is indicated, the type is string."
-                if (trim($this->_currentTagContents) != '') {
-                    $value = (string)$this->_currentTagContents;
+                if (trim($this->currentTagContents) != '') {
+                    $value = (string)$this->currentTagContents;
                     $valueFlag = true;
                 }
                 break;
             case 'boolean':
-                $value = boolval($this->_currentTagContents);
+                $value = (bool)trim($this->currentTagContents);
                 $valueFlag = true;
                 break;
             case 'base64':
-                $value = base64_decode($this->_currentTagContents);
+                $value = base64_decode($this->currentTagContents);
                 $valueFlag = true;
                 break;
             /* Deal with stacks of arrays and structs */
             case 'data':
             case 'struct':
-                $value = array_pop($this->_arraystructs);
-                array_pop($this->_arraystructstypes);
+                $value = array_pop($this->containerStack);
+                array_pop($this->containerTypeStack);
                 $valueFlag = true;
                 break;
             case 'member':
-                array_pop($this->_currentStructName);
+                array_pop($this->structNameStack);
                 break;
             case 'name':
-                $this->_currentStructName[] = trim($this->_currentTagContents);
+                $this->structNameStack[] = trim($this->currentTagContents);
                 break;
             case 'methodName':
-                $this->methodName = trim($this->_currentTagContents);
+                $this->methodName = trim($this->currentTagContents);
                 break;
         }
 
         if ($valueFlag) {
-            $arrayStructsCount = \count($this->_arraystructs);
-            if ($arrayStructsCount > 0) {
+            $containerDepth = \count($this->containerStack);
+            if ($containerDepth > 0) {
                 // Add value to struct or array
-                if ($this->_arraystructstypes[\count($this->_arraystructstypes) - 1] === 'struct') {
+                if ($this->containerTypeStack[\count($this->containerTypeStack) - 1] === 'struct') {
                     // Add to struct
-                    $this->_arraystructs[$arrayStructsCount - 1][$this->_currentStructName[\count($this->_currentStructName) - 1]] = $value;
+                    $this->containerStack[$containerDepth - 1][$this->structNameStack[\count($this->structNameStack) - 1]] = $value;
                 } else {
                     // Add to array
-                    $this->_arraystructs[$arrayStructsCount - 1][] = $value;
+                    $this->containerStack[$containerDepth - 1][] = $value;
                 }
             } else {
                 // Just add as a parameter
                 $this->params[] = $value;
             }
         }
-        $this->_currentTagContents = '';
+        $this->currentTagContents = '';
     }
 }

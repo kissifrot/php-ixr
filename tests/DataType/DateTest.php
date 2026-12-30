@@ -12,7 +12,7 @@ class DateTest extends TestCase
     /**
      * @see testParseIso
      */
-    static function provideDates(): array
+    public static function provideDates(): array
     {
         return [
             // full datetime, different formats

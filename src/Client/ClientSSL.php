@@ -19,26 +19,26 @@ class ClientSSL extends Client
      * Filename of the SSL Client Certificate
      * @since 0.1.0
      */
-    private string|false $_certFile;
+    private string|false $certificateFile;
 
     /**
      * Filename of the SSL CA Certificate
      * @since 0.1.0
      */
-    private string|false $_caFile;
+    private string|false $caFile;
 
     /**
      * Filename of the SSL Client Private Key
      * @since 0.1.0
      */
-    private string|false $_keyFile;
+    private string|false $keyFile;
 
     /**
      * Passphrase to unlock the private key
      * @since 0.1.0
      * @var string
      */
-    private string $_passphrase;
+    private string $passphrase;
 
     /**
      * Constructor
@@ -51,10 +51,10 @@ class ClientSSL extends Client
         $this->useragent = 'The Incutio XML-RPC PHP Library for SSL';
 
         // Set class fields
-        $this->_certFile = false;
-        $this->_caFile = false;
-        $this->_keyFile = false;
-        $this->_passphrase = '';
+        $this->certificateFile = false;
+        $this->caFile = false;
+        $this->keyFile = false;
+        $this->passphrase = '';
     }
 
     /**
@@ -69,18 +69,18 @@ class ClientSSL extends Client
     {
         // Check the files all exist
         if (\is_file($certificateFile) && \is_readable($certificateFile)) {
-            $this->_certFile = $certificateFile;
+            $this->certificateFile = $certificateFile;
         } else {
             throw new ClientException(\sprintf('Could not open certificate: "%s"', $certificateFile));
         }
 
-        if (\is_file($keyFile) && \is_readable($certificateFile)) {
-            $this->_keyFile = $keyFile;
+        if (\is_file($keyFile) && \is_readable($keyFile)) {
+            $this->keyFile = $keyFile;
         } else {
             throw new ClientException(\sprintf('Could not open private key: "%s"', $keyFile));
         }
 
-        $this->_passphrase = $keyPhrase;
+        $this->passphrase = $keyPhrase;
     }
 
     /**
@@ -89,7 +89,7 @@ class ClientSSL extends Client
     public function setCACertificate(string $caFile): void
     {
         if (\is_file($caFile) && \is_readable($caFile)) {
-            $this->_caFile = $caFile;
+            $this->caFile = $caFile;
         } else {
             throw new ClientException(\sprintf('Could not open CA certificate: "%s"', $caFile));
         }
@@ -110,7 +110,7 @@ class ClientSSL extends Client
      * Returns the connection timeout (in seconds)
      * @since 0.1.2
      */
-    public function getTimeOut(): int
+    public function getTimeOut(): int|false
     {
         return $this->timeout;
     }
@@ -119,6 +119,7 @@ class ClientSSL extends Client
      * Set the query to send to the XML-RPC Server
      * @since 0.1.0
      */
+    #[\Override]
     public function query(): bool
     {
         $args = func_get_args();
@@ -138,7 +139,9 @@ class ClientSSL extends Client
         curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
 
         //Since 23Jun2004 (0.1.2) - Made timeout a class field
-        curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, $this->timeout);
+        if ($this->timeout !== false) {
+            curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, $this->timeout);
+        }
         if (null !== $this->timeout_io) {
             curl_setopt($curl, CURLOPT_TIMEOUT, $this->timeout_io);
         }
@@ -159,36 +162,35 @@ class ClientSSL extends Client
         ]);
 
         // Process the SSL certificates, etc. to use
-        if ($this->_certFile !== false) {
+        if ($this->certificateFile !== false) {
             // We have a certificate file set, so add these to the cURL handler
-            curl_setopt($curl, CURLOPT_SSLCERT, $this->_certFile);
-            curl_setopt($curl, CURLOPT_SSLKEY, $this->_keyFile);
+            curl_setopt($curl, CURLOPT_SSLCERT, $this->certificateFile);
+            curl_setopt($curl, CURLOPT_SSLKEY, $this->keyFile);
 
             if ($this->debug) {
-                $this->debugOutput(\sprintf('SSL Cert at: "%s"', $this->_certFile));
-                $this->debugOutput(\sprintf('SSL Key at: "%s"', $this->_keyFile));
+                $this->debugOutput(\sprintf('SSL Cert at: "%s"', $this->certificateFile));
+                $this->debugOutput(\sprintf('SSL Key at: "%s"', $this->keyFile));
             }
 
             // See if we need to give a passphrase
-            if ($this->_passphrase !== '') {
-                curl_setopt($curl, CURLOPT_SSLCERTPASSWD, $this->_passphrase);
+            if ($this->passphrase !== '') {
+                curl_setopt($curl, CURLOPT_SSLCERTPASSWD, $this->passphrase);
             }
 
-            if ($this->_caFile === false) {
+            if ($this->caFile === false) {
                 // Don't verify their certificate, as we don't have a CA to verify against
                 curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
             } else {
                 // Verify against a CA
-                curl_setopt($curl, CURLOPT_CAINFO, $this->_caFile);
+                curl_setopt($curl, CURLOPT_CAINFO, $this->caFile);
             }
         }
 
         // Call cURL to do it's stuff and return us the content
         $contents = curl_exec($curl);
-        curl_close($curl);
 
         // Check for 200 Code in $contents
-        if (!str_contains($contents, '200 OK') && !str_contains($contents, 'HTTP/2 200')) {
+        if ($contents === false || (!str_contains($contents, "200 OK") && !str_contains($contents, "HTTP/2 200"))) {
             //There was no "200 OK" returned - we failed
             return $this->handleError(-32300, 'transport error - HTTP status code was not 200');
         }

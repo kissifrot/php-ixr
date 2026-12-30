@@ -15,9 +15,11 @@ Don't however be fooled by its simple surface. The library includes a wide varie
 ## Background / History
 
 The original XML-RPC library was developed back in 2002 and updated through 2010 by Incutio for a number of projects the company was working on at the time. It has become fairly dated but is still used extensively by a wide range of commercial and open-source projects.
-This fork makes it usable on more recent systems (PHP 8.2+ ones)
+This fork maintains the library for modern PHP versions.
 
-**_Note: This library is now only compatible with PHP 8.2 and later. For earlier versions you can still use the 1.x branch_**
+Version 2 requires PHP 8.4 or later and the XML extension. For earlier PHP versions, use the 1.x series. ClientSSL also requires the cURL extension.
+
+Upgrading from 1.x? See the [2.0 upgrade guide](UPGRADE.md) for changes to client configuration, message handling and subclass signatures.
 
 ## Composer
 

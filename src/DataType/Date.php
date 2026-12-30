@@ -50,6 +50,6 @@ class Date
 
     public function getTimestamp(): int
     {
-        return (int)$this->dateTime->format('U');
+        return $this->dateTime->getTimestamp();
     }
 }

@@ -7,9 +7,9 @@ namespace IXR\DataType;
  * @package IXR
  * @since 1.5.0
  */
-readonly class Base64
+class Base64
 {
-    public function __construct(private mixed $data)
+    public function __construct(private readonly mixed $data)
     {
     }
 

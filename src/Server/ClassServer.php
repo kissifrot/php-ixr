@@ -19,14 +19,14 @@ use IXR\Message\Error;
  */
 class ClassServer extends Server
 {
-    private array $_objects;
-    private string $_delim;
+    private array $objects;
+    private string $delimiter;
 
     public function __construct(string $delim = '.', bool $wait = false)
     {
         parent::__construct([], false, $wait);
-        $this->_delim = $delim;
-        $this->_objects = [];
+        $this->delimiter = $delim;
+        $this->objects = [];
     }
 
     public function addMethod($rpcName, $functionName): void
@@ -36,10 +36,8 @@ class ClassServer extends Server
 
     public function registerObject($object, $methods, $prefix = null): void
     {
-        if (\is_null($prefix)) {
-            $prefix = get_class($object);
-        }
-        $this->_objects[$prefix] = $object;
+        $prefix ??= $object::class;
+        $this->objects[$prefix] = $object;
 
         // Add to our callbacks array
         foreach ($methods as $method) {
@@ -49,7 +47,7 @@ class ClassServer extends Server
             } else {
                 $targetMethod = $method;
             }
-            $this->callbacks[$prefix . $this->_delim . $method] = [$prefix, $targetMethod];
+            $this->callbacks[$prefix . $this->delimiter . $method] = [$prefix, $targetMethod];
         }
     }
 
@@ -57,6 +55,7 @@ class ClassServer extends Server
      * @param array<mixed>|mixed|null $args
      * @return Error|mixed
      */
+    #[\Override]
     public function call(string $methodName, mixed $args): mixed
     {
         if (!$this->hasMethod($methodName)) {
@@ -73,7 +72,7 @@ class ClassServer extends Server
         // See if this method comes from one of our objects or maybe self
         if (\is_array($method) || (str_starts_with($method, 'this:'))) {
             if (\is_array($method)) {
-                $object = $this->_objects[$method[0]];
+                $object = $this->objects[$method[0]];
                 $method = $method[1];
             } else {
                 $object = $this;

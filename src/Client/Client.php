@@ -35,11 +35,11 @@ class Client
 
     public function __construct(string $server, string|false $path = false, int $port = 80, int|false $timeout = 15, ?int $timeout_io = null)
     {
-        if (false !== $path) {
+        if (!$path) {
             // Assume we have been given a URL instead
             $bits = parse_url($server);
             $this->server = $bits['host'];
-            $this->port = $bits['port'] ?? 80;
+            $this->port = $bits['port'] ?? $port;
             $this->path = $bits['path'] ?? '/';
 
             // Make absolutely sure we have a path
@@ -60,7 +60,8 @@ class Client
         $this->timeout_io = $timeout_io;
     }
 
-    public function query(): bool
+    /** @return bool */
+    public function query()
     {
         $args = func_get_args();
         $method = array_shift($args);
@@ -88,7 +89,7 @@ class Client
             echo '<pre class="ixr_request">' . htmlspecialchars($request) . "\n</pre>\n\n";
         }
 
-        if (false !== $this->timeout) {
+        if ($this->timeout) {
             try {
                 $fp = fsockopen($this->server, $this->port, $errno, $errstr, $this->timeout);
             } catch (\Exception $e) {
@@ -160,7 +161,7 @@ class Client
 
     public function isError(): bool
     {
-        return (is_object($this->error));
+        return $this->error !== null;
     }
 
     protected function handleError(int $errorCode, string $errorMessage): false
@@ -175,14 +176,14 @@ class Client
         return $this->error;
     }
 
-    public function getErrorCode(): int
+    public function getErrorCode(): ?int
     {
-        return $this->error->code;
+        return $this->error?->code;
     }
 
-    public function getErrorMessage(): string
+    public function getErrorMessage(): ?string
     {
-        return $this->error->message;
+        return $this->error?->message;
     }
 
 

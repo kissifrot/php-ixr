@@ -32,7 +32,7 @@ class Server
     /**
      * @throws ServerException
      */
-    public function serve(string|false $data = false): void
+    public function serve(string|false $data = false)
     {
         if (!$data) {
             if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -46,7 +46,7 @@ class Server
         if (!$this->message->parse()) {
             $this->error(-32700, 'parse error. not well formed');
         }
-        if ($this->message->messageType != 'methodCall') {
+        if ($this->message->messageType !== 'methodCall' || $this->message->methodName === null) {
             $this->error(-32600, 'server error. invalid xml-rpc. not conforming to spec. Request must be a methodCall');
         }
         $result = $this->call($this->message->methodName, $this->message->params);
@@ -81,7 +81,7 @@ EOD;
      * @param array<mixed>|mixed|null $args
      * @return Error|mixed
      */
-    protected function call(string $methodName, mixed $args): mixed
+    protected function call(string $methodName, mixed $args)
     {
         if (!$this->hasMethod($methodName)) {
             return new Error(-32601, \sprintf('server error. requested method %s does not exist.', $methodName));
@@ -119,7 +119,8 @@ EOD;
         $this->output($error->getXml());
     }
 
-    public function output(string $xml): void
+    /** @return never */
+    public function output(string $xml)
     {
         $xml = '<?xml version="1.0"?>' . "\n" . $xml;
         $length = strlen($xml);
@@ -133,7 +134,7 @@ EOD;
 
     protected function hasMethod(string $method): bool
     {
-        return \in_array($method, array_keys($this->callbacks));
+        return \array_key_exists($method, $this->callbacks);
     }
 
     protected function setCapabilities(): void
@@ -155,7 +156,7 @@ EOD;
         ];
     }
 
-    public function getCapabilities(array $args): array
+    public function getCapabilities(mixed $args): array
     {
         return $this->capabilities;
     }
@@ -170,7 +171,7 @@ EOD;
     /**
      * @return array<string>
      */
-    public function listMethods(array $args): array
+    public function listMethods(mixed $args): array
     {
         // Returns a list of methods - uses array_reverse to ensure user defined
         // methods are listed before server defined methods

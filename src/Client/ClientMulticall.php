@@ -29,6 +29,7 @@ class ClientMulticall extends Client
         $this->calls[] = $struct;
     }
 
+    #[\Override]
     public function query(): bool
     {
         // Prepare multicall, then call the parent::query() method

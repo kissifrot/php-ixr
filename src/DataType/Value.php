@@ -7,14 +7,14 @@ class Value
     public function __construct(private mixed $data, private ?string $type = null)
     {
         $this->type = $type ?? $this->calculateType();
-        if ($type === 'struct') {
+        if ($this->type === 'struct') {
             // Turn all the values in the array in to new IXR_Value objects
             foreach ($this->data as $key => $value) {
                 $this->data[$key] = new Value($value);
             }
             return;
         }
-        if ($type === 'array') {
+        if ($this->type === 'array') {
             for ($i = 0, $j = \count($this->data); $i < $j; $i++) {
                 $this->data[$i] = new Value($this->data[$i]);
             }
@@ -23,21 +23,21 @@ class Value
 
     public function calculateType(): string
     {
-        if ($this->data === true || $this->data === false) {
+        if (\is_bool($this->data)) {
             return 'boolean';
         }
-        if (\is_integer($this->data)) {
+        if (\is_int($this->data)) {
             return 'int';
         }
-        if (\is_double($this->data)) {
+        if (\is_float($this->data)) {
             return 'double';
         }
 
         // Deal with IXR object types base64 and date
-        if (\is_object($this->data) && $this->data instanceof Date) {
+        if ($this->data instanceof Date) {
             return 'date';
         }
-        if (\is_object($this->data) && $this->data instanceof Base64) {
+        if ($this->data instanceof Base64) {
             return 'base64';
         }
 
@@ -99,13 +99,6 @@ class Value
      */
     public function isStruct(array $array): bool
     {
-        $expected = 0;
-        foreach ($array as $key => $value) {
-            if ((string)$key != (string)$expected) {
-                return true;
-            }
-            $expected++;
-        }
-        return false;
+        return !\array_is_list($array);
     }
 }
