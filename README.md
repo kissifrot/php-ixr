@@ -4,7 +4,7 @@
 
 All credits go to Incutio.
 
-**Docs and Homepage:** <http://scripts.incutio.com/xmlrpc/>
+[Getting started](docs/README.md) · [IXR 2.0 manual](docs/manual.md) · [Class reference](docs/reference.md) · [Upgrading from 1.x](UPGRADE.md)
 
 ## Introduction
 
@@ -21,24 +21,15 @@ Version 2 requires PHP 8.4 or later and the XML extension. For earlier PHP versi
 
 Upgrading from 1.x? See the [2.0 upgrade guide](UPGRADE.md) for changes to client configuration, message handling and subclass signatures.
 
-## Composer
+## Installation
 
-A [Composer](http://getcomposer.org/) file has been added to this repository.
+```sh
+composer require "kissifrot/php-ixr:^2.0"
+```
 
-This package is published to [Packagist](https://packagist.org/), but if you don't want to use it simply add
-
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/kissifrot/php-ixr"
-        }
-    ],
-
-    "require": {
-        "kissifrot/php-ixr": "^2.0"
-    }
-
-To your `composer.json` file
+Try the [local dictionary service](docs/README.md) to make your first XML-RPC
+call. The [manual](docs/manual.md) covers HTTPS, faults, data types, multicall
+and server introspection.
 
 ## Reusing a client
 
