@@ -138,6 +138,8 @@ Extends [Server](#server). Use `wait: true` to register handlers before
 `registerObject()` exposes only the listed methods, optionally renamed,
 under a prefix that defaults to the object's class name. `delim` separates
 the prefix and method. For local dispatch, pass a parameter list to `call()`.
+Use `[]` to match an XML request without parameters. A direct call with
+`null` or a scalar passes that value unchanged to the handler.
 See [object registration](manual.md#exposing-object-methods).
 
 ## IntrospectionServer
