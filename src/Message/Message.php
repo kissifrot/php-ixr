@@ -18,6 +18,8 @@ class Message
     private array $containerTypeStack = []; // Stack keeping track of if things are structs or array
     private array $structNameStack = [];  // A stack as well
     private string $currentTagContents = '';
+    private bool $invalidValue = false;
+    private bool $untypedValue = false;
     // The XML parser
     private \XMLParser $parser;
 
@@ -72,19 +74,28 @@ class Message
             }
             $part = substr($this->message, 0, $chunk_size);
             $this->message = substr($this->message, $chunk_size);
-            if (!xml_parse($this->parser, $part, $final)) {
-                return false;
-            }
-            if ($final) {
-                break;
-            }
-        } while (true);
+            $parsed = xml_parse($this->parser, $part, $final);
+        } while ($parsed && !$this->invalidValue && !$final);
         unset($this->parser);
 
-        // Grab the error messages, if any
+        if (!$parsed || $this->invalidValue) {
+            return false;
+        }
+
         if ($this->messageType === 'fault') {
-            $this->faultCode = (int) $this->params[0]['faultCode'];
-            $this->faultString = $this->params[0]['faultString'];
+            if (!isset($this->params[0]) || \count($this->params) !== 1 || !\is_array($this->params[0])) {
+                return false;
+            }
+            $fault = $this->params[0];
+            if (!isset($fault['faultCode'], $fault['faultString']) || !\is_string($fault['faultString'])) {
+                return false;
+            }
+            $code = $fault['faultCode'];
+            if (!\is_int($code) && !(\is_string($code) && preg_match('/^[+-]?[0-9]+$/D', trim($code)))) {
+                return false;
+            }
+            $this->faultCode = (int) $code;
+            $this->faultString = $fault['faultString'];
         }
         return true;
     }
@@ -95,6 +106,7 @@ class Message
     public function tagOpen(\XMLParser $parser, string $tag, array $attributes): void
     {
         $this->currentTagContents = '';
+        $this->untypedValue = $tag === 'value';
         switch ($tag) {
             case 'methodCall':
             case 'methodResponse':
@@ -105,6 +117,9 @@ class Message
             case 'data':    // data is to all intents and purposes more interesting than array
                 $this->containerTypeStack[] = 'array';
                 $this->containerStack[] = [];
+                break;
+            case 'member':
+                $this->structNameStack[] = null;
                 break;
             case 'struct':
                 $this->containerTypeStack[] = 'struct';
@@ -143,13 +158,23 @@ class Message
                 $valueFlag = true;
                 break;
             case 'dateTime.iso8601':
-                $value = new Date(trim($this->currentTagContents));
+                $date = trim($this->currentTagContents);
+                if ($date === '') {
+                    $this->invalidValue = true;
+                    break;
+                }
+                try {
+                    $value = new Date($date);
+                } catch (\Exception) {
+                    $this->invalidValue = true;
+                    break;
+                }
                 $valueFlag = true;
                 break;
             case 'value':
-                // "If no type is indicated, the type is string."
-                if (trim($this->currentTagContents) != '') {
-                    $value = (string)$this->currentTagContents;
+                // A value without a type tag is a string, even when empty.
+                if ($this->untypedValue) {
+                    $value = $this->currentTagContents;
                     $valueFlag = true;
                 }
                 break;
@@ -172,7 +197,11 @@ class Message
                 array_pop($this->structNameStack);
                 break;
             case 'name':
-                $this->structNameStack[] = trim($this->currentTagContents);
+                if (!$this->structNameStack) {
+                    $this->invalidValue = true;
+                    break;
+                }
+                $this->structNameStack[\count($this->structNameStack) - 1] = trim($this->currentTagContents);
                 break;
             case 'methodName':
                 $this->methodName = trim($this->currentTagContents);
@@ -184,8 +213,12 @@ class Message
             if ($containerDepth > 0) {
                 // Add value to struct or array
                 if ($this->containerTypeStack[\count($this->containerTypeStack) - 1] === 'struct') {
-                    // Add to struct
-                    $this->containerStack[$containerDepth - 1][$this->structNameStack[\count($this->structNameStack) - 1]] = $value;
+                    $index = \count($this->structNameStack) - 1;
+                    if (!isset($this->structNameStack[$index])) {
+                        $this->invalidValue = true;
+                        return;
+                    }
+                    $this->containerStack[$containerDepth - 1][$this->structNameStack[$index]] = $value;
                 } else {
                     // Add to array
                     $this->containerStack[$containerDepth - 1][] = $value;
@@ -195,6 +228,7 @@ class Message
                 $this->params[] = $value;
             }
         }
+        $this->untypedValue = false;
         $this->currentTagContents = '';
     }
 }

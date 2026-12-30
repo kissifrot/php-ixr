@@ -204,7 +204,8 @@ class ClientSSL extends Client
         $contents = substr($contents, strpos($contents, '<'));
 
         $message = new Message($contents);
-        if (!$message->parse()) {
+        if (!$message->parse() || $message->messageType === 'methodCall'
+            || \count($message->params) !== 1) {
             // XML error
             return $this->handleError(-32700, 'parse error. not well formed');
         }

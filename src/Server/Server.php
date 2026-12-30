@@ -46,7 +46,8 @@ class Server
         if (!$this->message->parse()) {
             $this->error(-32700, 'parse error. not well formed');
         }
-        if ($this->message->messageType !== 'methodCall' || $this->message->methodName === null) {
+        if ($this->message->messageType !== 'methodCall' || $this->message->methodName === null
+            || $this->message->methodName === '') {
             $this->error(-32600, 'server error. invalid xml-rpc. not conforming to spec. Request must be a methodCall');
         }
         $result = $this->call($this->message->methodName, $this->message->params);

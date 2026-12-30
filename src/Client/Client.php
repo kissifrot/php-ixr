@@ -151,7 +151,8 @@ class Client
 
         // Now parse what we've got back
         $message = new Message($contents);
-        if (!$message->parse()) {
+        if (!$message->parse() || $message->messageType === 'methodCall'
+            || \count($message->params) !== 1) {
             // XML error
             return $this->handleError(-32700, 'Parse error. Message not well formed');
         }
