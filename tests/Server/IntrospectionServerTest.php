@@ -42,6 +42,34 @@ class IntrospectionServerTest extends TestCase
         ];
     }
 
+    /** @dataProvider falsyArguments */
+    public function testDirectCallPreservesFalsyArgument($type, $value)
+    {
+        $server = new IntrospectionServer();
+        $server->addCallback('echo', function ($arg) {
+            return $arg;
+        }, [$type, $type], 'Return the argument');
+
+        $this->assertSame($value, $server->call('echo', $value));
+    }
+
+    public static function falsyArguments()
+    {
+        return [
+            'false' => ['boolean', false],
+            'zero' => ['int', 0],
+            'floating point zero' => ['double', 0.0],
+            'empty string' => ['string', ''],
+            'string zero' => ['string', '0'],
+        ];
+    }
+
+    public function testNullRepresentsNoParameters()
+    {
+        $server = new IntrospectionServer();
+        $this->assertSame($server->listMethods([]), $server->call('system.listMethods', null));
+    }
+
     public function testWrongArgumentCountReturnsFault()
     {
         $server = new IntrospectionServer();
