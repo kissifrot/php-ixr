@@ -21,6 +21,7 @@ class ClientSSLTest extends TestCase
 
     public static $request;
     public static $response;
+    public static $failInit = false;
 
     /** @dataProvider tlsConfigurations */
     public function testServerVerificationIsIndependentOfClientAuthentication($clientCert, $customCa)
@@ -68,6 +69,57 @@ class ClientSSLTest extends TestCase
             'client certificate only' => [true, false],
             'client certificate and custom CA' => [true, true],
         ];
+    }
+
+    public function testHttpsUsesFinalStatusRegardlessOfHttpVersion()
+    {
+        $client = $this->createClient();
+        self::$response = str_replace('HTTP/1.1 200 OK', 'HTTP/3 200', self::success('pong'));
+        $this->assertTrue($client->query('ping'));
+        $this->assertSame('pong', $client->getResponse());
+
+        self::$response = "HTTP/1.1 200 Connection established\r\n\r\n"
+            . "HTTP/1.1 503 Error\r\n\r\n";
+        $this->assertFalse($client->query('ping'));
+        $this->assertSame(-32300, $client->getErrorCode());
+    }
+
+    public function testHttpsUrlWithoutExplicitPortUsesDefaultHttpsPort()
+    {
+        $client = $this->createClient();
+        self::$response = self::success('pong');
+        $this->assertTrue($client->query('ping'));
+        $this->assertArrayNotHasKey(CURLOPT_PORT, self::$request->options);
+    }
+
+    public function testHttpsPreservesSupportForUtf8ByteOrderMark()
+    {
+        $client = $this->createClient();
+        self::$response = str_replace('<methodResponse>', "\xEF\xBB\xBF<methodResponse>", self::success('pong'));
+        $this->assertTrue($client->query('ping'));
+        $this->assertSame('pong', $client->getResponse());
+    }
+
+    public function testCurlInitializationFailureIsATransportError()
+    {
+        $client = $this->createClient();
+        self::$failInit = true;
+        $this->assertFalse($client->query('ping'));
+        $this->assertSame(-32300, $client->getErrorCode());
+        $this->assertNull($client->getResponse());
+    }
+
+    public function testExplicitHttpsPortsTakePrecedence()
+    {
+        require_once __DIR__ . '/Curl.php';
+        self::$response = self::success('pong');
+        $client = new ClientSSL('https://wiki.example/rpc', false, 8443);
+        $this->assertTrue($client->query('ping'));
+        $this->assertSame(8443, self::$request->options[CURLOPT_PORT]);
+
+        $client = new ClientSSL('https://wiki.example:80/rpc', false, 8443);
+        $this->assertTrue($client->query('ping'));
+        $this->assertSame(80, self::$request->options[CURLOPT_PORT]);
     }
 
     public function testRetryKeepsTlsConfigurationAndTimeouts()

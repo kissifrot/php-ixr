@@ -71,9 +71,9 @@ query()
 ```
 
 Extends [Client](#client) with HTTPS via cURL. Pass the same positional
-arguments to `query()`. Use a host and path for the default port 443.
-For a [full URL](manual.md#clients), specify the port explicitly because
-1.8.x otherwise uses 80. The connection timeout defaults to `false`.
+arguments to `query()`. The default HTTPS port is 443. A port in the
+URL overrides the constructor port. See [client configuration](manual.md#clients)
+for compatibility with older 1.8 releases. The connection timeout defaults to `false`.
 Use `setTimeOut()` and `getTimeOut()` to set and read it in seconds. The inherited I/O timeout limits total request time.
 `setCACertificate()` supplies a CA file for server verification.
 `setCertificate()` sets a client certificate, private key and optional

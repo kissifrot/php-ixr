@@ -29,10 +29,13 @@ $client = new IXR\Client\ClientSSL('example.org', '/rpc', 443, 5);
 $client->setTimeoutIo(15);
 ```
 
-Replace the host and path with your endpoint. When passing a complete URL
-in 1.8.x, include the port explicitly, for example `https://example.org:443/rpc`.
-The URL parser defaults to port 80 even for `ClientSSL`. With separate host
-and path arguments, `ClientSSL` defaults to 443.
+Replace the host and path with your endpoint. `ClientSSL` uses port 443
+by default. A port in the URL takes precedence over the constructor port.
+
+Releases up to 1.8.14 used port 80 for URLs
+without a port, even with `ClientSSL`. If your HTTPS service listens on port
+80, specify `https://example.org:80/rpc` explicitly. For code that must also
+run on earlier releases, include `:443` or pass the host and path separately.
 
 Both timeouts are in seconds.
 The constructor's `timeout` limits connection setup. For `ClientSSL`,
@@ -61,6 +64,12 @@ On success, read `getResponse()`. On failure, inspect `getErrorCode()` and
 | -32600 | Invalid XML-RPC request |
 | -32601 | Unknown method |
 | -32602 | Invalid parameters |
+
+The clients use the final HTTP status code. A 200 response can have a
+custom reason phrase and headers such as `Link` containing angle brackets.
+A non-200 final status returns transport error -32300 even if the body
+contains the text `200 OK`. The HTTP socket client skips interim responses
+such as `100 Continue` before reading the final status.
 
 The built-in clients expect a single result or an XML-RPC fault. A returned
 `methodCall`, a reply with zero or multiple results, an incomplete fault or
