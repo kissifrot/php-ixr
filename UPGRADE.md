@@ -48,8 +48,8 @@ and XML-RPC method names are unaffected by the renames.
 
 When a URL omits the port, the client now uses the constructor's port argument.
 This defaults to **443 for `ClientSSL`** and 80 for `Client` and `ClientMulticall`.
-In 1.8.x, a URL without a port always selected port 80. If your endpoint uses a
-nonstandard port, include it in the URL, for example `https://example.org:8443/rpc`.
+In 1.8.14 and earlier, a URL without a port always selected port 80.
+For a nonstandard port, include it in the URL, for example `https://example.org:8443/rpc`.
 
 `ClientSSL::setCertificate()` and `setCACertificate()` now check that the PHP
 process can read the certificate, private key and CA files. An unreadable file
