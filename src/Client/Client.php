@@ -60,9 +60,21 @@ class Client
         $this->timeout_io = $timeout_io;
     }
 
+    /**
+     * Clear the previous response and error without changing the client configuration.
+     * Custom transports that bypass parent::query() should call this before each request.
+     */
+    protected function resetQueryState(): void
+    {
+        $this->error = null;
+        $this->message = false;
+    }
+
     /** @return bool */
     public function query()
     {
+        $this->resetQueryState();
+
         $args = func_get_args();
         $method = array_shift($args);
         $request = new Request($method, $args);
@@ -138,11 +150,13 @@ class Client
         }
 
         // Now parse what we've got back
-        $this->message = new Message($contents);
-        if (!$this->message->parse()) {
+        $message = new Message($contents);
+        if (!$message->parse()) {
             // XML error
             return $this->handleError(-32700, 'Parse error. Message not well formed');
         }
+
+        $this->message = $message;
 
         // Is the message a fault?
         if ($this->message->messageType === 'fault') {
@@ -156,7 +170,7 @@ class Client
     public function getResponse()
     {
         // methodResponses can only have one param - return that
-        return $this->message->params[0];
+        return $this->message->params[0] ?? null;
     }
 
     public function isError(): bool
