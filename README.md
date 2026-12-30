@@ -59,5 +59,6 @@ available through `getResponse()` as an array with `faultCode` and `faultString`
 If your subclass overrides `query()` without calling `parent::query()`, call
 the protected method `$this->resetQueryState()` at the start of each request,
 before any early return. Parse the response into a local `IXR\Message\Message`
-and assign it to `$this->message` only after `parse()` succeeds. Use
-`$this->handleError($code, $message)` to record failures and return `false`.
+and assign it to `$this->message` only after `parse()` succeeds and the
+message contains a [single result or a fault](docs/manual.md#results-and-faults).
+Use `$this->handleError($code, $message)` to record failures and return `false`.
