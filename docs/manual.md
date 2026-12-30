@@ -134,9 +134,11 @@ $server->serve();
 The pair maps PHP's `find` to the public name `dictionary.lookup`. Use
 `['find']` as the method list to expose it as `dictionary.find` instead.
 The second constructor argument delays dispatch until after registration.
-On PHP 8, `ClassServer` can throw a `TypeError` when it calls `count()` on
-the `null` parameter list of a zero-argument XML request. Use `Server` or
-`IntrospectionServer` for such methods.
+
+Like the base server, `ClassServer` passes `null` to the handler for an XML
+request without parameters. An explicit empty parameter list in a batch
+passes through as `[]`. In 1.8.10, zero-argument XML requests to `ClassServer`
+trigger a `TypeError` on PHP 8 before the handler runs.
 
 ### Subclassing Server
 
