@@ -4,7 +4,7 @@
 
 All credits go to Incutio.
 
-**Docs and Homepage:** <http://scripts.incutio.com/xmlrpc/>
+[Getting started](docs/README.md) · [IXR 1.8 manual](docs/manual.md) · [Class reference](docs/reference.md) · [Examples](docs/examples.md)
 
 ## Introduction
 
@@ -15,30 +15,27 @@ Don't however be fooled by its simple surface. The library includes a wide varie
 ## Background / History
 
 The original XML-RPC library was developed back in 2002 and updated through 2010 by Incutio for a number of projects the company was working on at the time. It has become fairly dated but is still used extensively by a wide range of commercial and open-source projects.
-This fork makes it usable on more recent systems (PHP 5.4+ ones)
 
-## Composer
+## Installation
 
-A [Composer](http://getcomposer.org/) file has been added to this repository.
+IXR 1.8 requires PHP 5.4 or later and the XML extension. Enable cURL as well
+for HTTPS with `ClientSSL`.
 
-This package is published to [Packagist](https://packagist.org/), but if you don't want to use it simply add
+```sh
+composer require "kissifrot/php-ixr:^1.8.10"
+```
 
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/kissifrot/php-ixr"
-        }
-    ],
+Try the [local dictionary service](docs/README.md) to make your first call.
+The [manual](docs/manual.md) covers HTTPS, faults, data types, multicall and
+server introspection. The [original Incutio site](https://web.archive.org/web/20160115201135/http://scripts.incutio.com/xmlrpc/)
+is available for historical reference.
 
-    "require": {
-        "kissifrot/php-ixr": "1.8.*"
-    }
-
-To your `composer.json` file
+If your application runs on PHP 8.4 or later, see the [2.0 documentation](https://github.com/kissifrot/php-ixr/tree/2.0.3/docs)
+and [upgrade guide](https://github.com/kissifrot/php-ixr/blob/2.0.3/UPGRADE.md).
 
 ## Reusing a client
 
-Each call to `query()` clears the previous error and response. Connection settings,
+Since 1.8.9, each call to `query()` clears the previous error and response. Connection settings,
 headers, certificates and queued multicall requests are preserved.
 
 Check the return value of `query()` to determine whether the call succeeded.
