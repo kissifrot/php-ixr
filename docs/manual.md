@@ -240,8 +240,12 @@ Validate array contents and return values in your own code.
 Call `system.methodHelp` with `dictionary.lookup` to retrieve the description.
 Call `system.methodSignature` with the same name to get **sample values**
 in signature order. For example, an `int` entry produces `42`.
-In 2.0.2 the inherited `system.multicall` lacks a signature on this server.
-Use the base server for the batch example.
+
+The current development version registers `system.multicall` with the
+signature `['array', 'array']`. The server checks each call against its own
+signature. A parameter mismatch produces a fault for that entry and the
+remaining calls still run. If you use 2.0.2, run the [batch example](#multicall)
+with the base server because that release lacks the introspection signature.
 
 ## Working with XML
 
