@@ -78,18 +78,12 @@ class IntrospectionServer extends Server
             return new Error(-32601,
                 'server error. requested method "' . $methodname . '" not specified.');
         }
-        $method = $this->callbacks[$methodname];
         $signature = $this->signatures[$methodname];
         array_shift($signature);
 
         // Check the number of arguments
         if (count($args) != count($signature)) {
             return new Error(-32602, 'server error. wrong number of method parameters');
-        }
-
-        if ($method === 'this:multiCall'
-            && (!isset($args[0]) || !is_array($args[0]) || array_values($args[0]) !== $args[0])) {
-            return new Error(-32602, 'server error. expected a list of method calls');
         }
 
         // Check the argument types
@@ -99,6 +93,12 @@ class IntrospectionServer extends Server
             $arg = array_shift($args);
             $type = array_shift($signature);
             switch ($type) {
+                case 'array':
+                    $ok = is_array($arg) && array_values($arg) === $arg;
+                    break;
+                case 'struct':
+                    $ok = is_array($arg) && (!$arg || array_values($arg) !== $arg);
+                    break;
                 case 'int':
                 case 'i4':
                     if (is_array($arg) || !is_int($arg)) {
@@ -154,9 +154,11 @@ class IntrospectionServer extends Server
                 case 'i4':
                     $return[] = 42;
                     break;
+                case 'float':
                 case 'double':
                     $return[] = 3.1415;
                     break;
+                case 'date':
                 case 'dateTime.iso8601':
                     $return[] = new Date(time());
                     break;
@@ -179,6 +181,9 @@ class IntrospectionServer extends Server
 
     public function methodHelp($method)
     {
+        if (!$this->hasMethod($method)) {
+            return new Error(-32601, 'server error. requested method "' . $method . '" not specified.');
+        }
         return $this->help[$method];
     }
 }

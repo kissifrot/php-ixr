@@ -2,11 +2,90 @@
 
 namespace IXR\tests\Server;
 
+use IXR\Message\Message;
+use IXR\Request\Request;
+use IXR\Server\ClassServer;
 use IXR\Server\Server;
 use PHPUnit\Framework\TestCase;
 
+class CapturedResponse extends \RuntimeException
+{
+}
+
+class CapturingServer extends Server
+{
+    public function output($xml)
+    {
+        throw new CapturedResponse($xml);
+    }
+}
+
 class ServerTest extends TestCase
 {
+    public function testMulticallRequiresOneListBeforeUnwrappingParameters()
+    {
+        $server = new CapturingServer([], false, true);
+        $classServer = new ClassServer('.', true);
+        $entry = ['methodName' => 'system.listMethods', 'params' => []];
+        foreach ([[], [false], [$entry], [[], []]] as $args) {
+            $request = new Request('system.multicall', $args);
+            try {
+                $server->serve($request->getXml());
+                $this->fail('Expected an XML-RPC response');
+            } catch (CapturedResponse $response) {
+                $message = new Message($response->getMessage());
+                $this->assertTrue($message->parse());
+                $this->assertSame('fault', $message->messageType);
+                $this->assertSame(-32602, $message->faultCode);
+            }
+            $this->assertSame(-32602, $classServer->call('system.multicall', $args)->code);
+        }
+        $this->assertSame([], $classServer->call('system.multicall', [[]]));
+        $this->assertSame([[$classServer->listMethods([])]], $classServer->call('system.multicall', [[$entry]]));
+    }
+
+    public function testMissingCallbacksReturnFaultsWithoutStoppingTheBatch()
+    {
+        $server = new Server([
+            'missing' => 'ixr_missing_function',
+            'local' => 'this:missingMethod',
+            'object' => [new \stdClass(), 'missingMethod'],
+            'length' => 'strlen',
+        ], false, true);
+        $results = $server->multiCall([
+            ['methodName' => 'missing', 'params' => []],
+            ['methodName' => 'local', 'params' => []],
+            ['methodName' => 'object', 'params' => []],
+            ['methodName' => 'length', 'params' => ['abc']],
+        ]);
+
+        foreach (['missing', 'local', 'object'] as $index => $method) {
+            $this->assertSame(-32601, $results[$index]['faultCode']);
+            $this->assertStringContainsString($method, $results[$index]['faultString']);
+        }
+        $this->assertSame([3], $results[3]);
+    }
+
+    public function testErrorAcceptsCodeWithoutMessage()
+    {
+        $server = new CapturingServer([], false, true);
+        foreach (['', '0'] as $text) {
+            try {
+                if ($text === '') {
+                    $server->error(1001);
+                } else {
+                    $server->error(1001, $text);
+                }
+                $this->fail('Expected an XML-RPC fault');
+            } catch (CapturedResponse $response) {
+                $message = new Message($response->getMessage());
+                $this->assertTrue($message->parse());
+                $this->assertSame(1001, $message->faultCode);
+                $this->assertSame($text, $message->faultString);
+            }
+        }
+    }
+
     public function testMulticallKeepsFaultsLocalAndContinuesInOrder()
     {
         $server = new Server([
