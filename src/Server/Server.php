@@ -83,34 +83,44 @@ EOD;
             return new Error(-32601, 'server error. requested method ' . $methodname . ' does not exist.');
         }
         $method = $this->callbacks[$methodname];
-        // Perform the callback and send the response
+        if ($method === 'this:multiCall') {
+            return $this->dispatchMulticall($args);
+        }
 
-        if (is_array($args) && count($args) == 1) {
-            // If only one parameter just send that instead of the whole array
+        if (is_array($args) && count($args) === 1) {
             $args = $args[0];
         }
 
-        try {
-            // Are we dealing with a function or a method?
-            if (is_string($method) && substr($method, 0, 5) === 'this:') {
-                // It's a class method - check it exists
-                $method = substr($method, 5);
-
-                return $this->$method($args);
-            }
-
-            return call_user_func($method, $args);
-        } catch (\BadFunctionCallException $exception) {
-            return new Error(-32601, "server error. requested callable '{$method}' does not exist.");
+        if (is_string($method) && substr($method, 0, 5) === 'this:') {
+            $method = [$this, substr($method, 5)];
+        }
+        if (!is_callable($method)) {
+            return new Error(-32601, sprintf('server error. requested method "%s" is not callable.', $methodname));
         }
 
+        try {
+            return call_user_func($method, $args);
+        } catch (\BadFunctionCallException $exception) {
+            return new Error(-32601, sprintf('server error. requested method "%s" is not callable.', $methodname));
+        }
+    }
+
+    // Validate the outer parameter list before unwrapping a single argument.
+    protected function dispatchMulticall($args)
+    {
+        if (!is_array($args) || count($args) !== 1
+            || !isset($args[0]) || !is_array($args[0]) || array_values($args[0]) !== $args[0]) {
+            return new Error(-32602, 'server error. expected a list of method calls');
+        }
+
+        return $this->multiCall($args[0]);
     }
 
     public function error($error, $message = false)
     {
         // Accepts either an error object or an error code and message
-        if ($message && !is_object($error)) {
-            $error = new Error($error, $message);
+        if (!is_object($error)) {
+            $error = new Error($error, (string) $message);
         }
         $this->output($error->getXml());
     }
@@ -129,7 +139,7 @@ EOD;
 
     protected function hasMethod($method)
     {
-        return in_array($method, array_keys($this->callbacks));
+        return array_key_exists($method, $this->callbacks);
     }
 
     protected function setCapabilities()

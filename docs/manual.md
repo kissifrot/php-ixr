@@ -225,7 +225,13 @@ foreach ($batch->getResponse() as $item) {
 The outer call succeeds even though the second lookup fails. Results follow
 request order. Each success is wrapped in a one-element list. Each fault is
 a struct. Create a fresh client for a new batch because `query()` retains
-the queue. Nested calls to `system.multicall` return fault -32600.
+the queue.
+
+All three servers expect one list argument for `system.multicall`. An empty
+list is valid. Omitting the list, passing a scalar or supplying several
+arguments returns fault -32602 for the whole request. Within a valid list,
+an invalid entry returns -32602, an unknown or unavailable method returns
+-32601 and a nested `system.multicall` returns -32600. Later calls still run.
 
 For HTTPS, call `system.multicall` directly on a `ClientSSL` instance with one
 list parameter. Each entry has the form
@@ -248,11 +254,16 @@ $server->serve();
 ```
 
 The first signature entry describes the return value. Each remaining entry
-describes one parameter. The server checks argument count and supported
-scalar and date types before dispatch. It returns -32602 for a mismatch.
-Validate array contents and return values in your own code.
+describes one parameter. Before dispatch, the server checks the number and
+types of arguments. A mismatch returns -32602 without calling the handler.
+
+For `array`, pass a list. For `struct`, pass an associative array. IXR checks
+the decoded PHP keys, so a struct with consecutive numeric keys starting at
+zero looks like a list. Both empty containers decode to `[]` and match either
+signature. Validate member names, contents and return values in your own code.
 
 Call `system.methodHelp` with `dictionary.lookup` to retrieve the description.
+An unknown method returns fault -32601.
 Call `system.methodSignature` with the same name to get **sample values**
 in signature order. For example, an `int` entry produces `42`.
 

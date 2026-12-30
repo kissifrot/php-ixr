@@ -61,6 +61,10 @@ class ClassServer extends Server
         }
         $method = $this->callbacks[$methodname];
 
+        if ($method === 'this:multiCall') {
+            return $this->dispatchMulticall($args);
+        }
+
         // Perform the callback and send the response
         if (is_array($args) && count($args) == 1) {
             // If only one parameter just send that instead of the whole array
@@ -78,7 +82,7 @@ class ClassServer extends Server
             }
 
             // It's a class method - check it exists
-            if (!method_exists($object, $method)) {
+            if (!method_exists($object, $method) || !is_callable([$object, $method])) {
                 return new Error(-32601, 'server error. requested class method "' . $method . '" does not exist.');
             }
 
