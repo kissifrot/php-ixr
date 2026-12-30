@@ -14,7 +14,55 @@ class ClientSSLTest extends TestCase
     public static $request;
     public static $response;
 
-    public function testHttpsPostWithClientCertificateAndSeparateTimeouts()
+    /** @dataProvider tlsConfigurations */
+    public function testServerVerificationIsIndependentOfClientAuthentication($clientCert, $customCa)
+    {
+        require __DIR__ . '/Curl.php';
+        self::$response = "HTTP/1.1 200 OK\r\n\r\n"
+            . '<methodResponse><params><param><value>ok</value></param></params></methodResponse>';
+        $client = new ClientSSL('https://wiki.example/rpc');
+
+        // Only the paths are passed to the simulated transport.
+        if ($clientCert) {
+            $client->setCertificate(__FILE__, __DIR__ . '/Curl.php', 'secret');
+        }
+        if ($customCa) {
+            $client->setCACertificate(__DIR__ . '/Socket.php');
+        }
+
+        $this->assertTrue($client->query('ping'));
+        $options = self::$request->options;
+        $this->assertSame(2, $options[CURLOPT_SSL_VERIFYHOST]);
+        $this->assertTrue($options[CURLOPT_SSL_VERIFYPEER]);
+
+        if ($customCa) {
+            $this->assertSame(__DIR__ . '/Socket.php', $options[CURLOPT_CAINFO]);
+        } else {
+            $this->assertArrayNotHasKey(CURLOPT_CAINFO, $options);
+        }
+
+        if ($clientCert) {
+            $this->assertSame(__FILE__, $options[CURLOPT_SSLCERT]);
+            $this->assertSame(__DIR__ . '/Curl.php', $options[CURLOPT_SSLKEY]);
+            $this->assertSame('secret', $options[CURLOPT_SSLCERTPASSWD]);
+        } else {
+            $this->assertArrayNotHasKey(CURLOPT_SSLCERT, $options);
+            $this->assertArrayNotHasKey(CURLOPT_SSLKEY, $options);
+            $this->assertArrayNotHasKey(CURLOPT_SSLCERTPASSWD, $options);
+        }
+    }
+
+    public static function tlsConfigurations()
+    {
+        return [
+            'default trust store' => [false, false],
+            'custom CA only' => [false, true],
+            'client certificate only' => [true, false],
+            'client certificate and custom CA' => [true, true],
+        ];
+    }
+
+    public function testHttpsPostWithSeparateTimeouts()
     {
         require __DIR__ . '/Curl.php';
         self::$response = "HTTP/2 200\r\nContent-Type: text/xml\r\n\r\n"
@@ -23,9 +71,6 @@ class ClientSSLTest extends TestCase
         $client = new ClientSSL('https://wiki.example:8443/rpc?site=1');
         $client->setTimeOut(3);
         $client->setTimeoutIo(15);
-        // Only the paths are passed to the simulated transport.
-        $client->setCertificate(__FILE__, __DIR__ . '/Curl.php', 'secret');
-        $client->setCACertificate(__DIR__ . '/Socket.php');
 
         $this->assertTrue($client->query('page.id', 'été & hiver'));
         $this->assertSame(42, $client->getResponse());
@@ -35,11 +80,6 @@ class ClientSSLTest extends TestCase
         $this->assertSame(3, $client->getTimeOut());
         $this->assertSame(3, $options[CURLOPT_CONNECTTIMEOUT]);
         $this->assertSame(15, $options[CURLOPT_TIMEOUT]);
-        $this->assertSame(__FILE__, $options[CURLOPT_SSLCERT]);
-        $this->assertSame(__DIR__ . '/Curl.php', $options[CURLOPT_SSLKEY]);
-        $this->assertSame('secret', $options[CURLOPT_SSLCERTPASSWD]);
-        $this->assertSame(__DIR__ . '/Socket.php', $options[CURLOPT_CAINFO]);
-        $this->assertArrayNotHasKey(CURLOPT_SSL_VERIFYHOST, $options);
         $this->assertTrue((bool) $options[CURLOPT_POST]);
         $xml = $options[CURLOPT_POSTFIELDS];
         $this->assertContains('Content-Type: text/xml', $options[CURLOPT_HTTPHEADER]);
