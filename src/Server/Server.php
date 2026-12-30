@@ -175,12 +175,14 @@ EOD;
         // See http://www.xmlrpc.com/discuss/msgReader$1208
         $return = [];
         foreach ($methodcalls as $call) {
-            $method = $call['methodName'];
-            $params = $call['params'];
-            if ($method == 'system.multicall') {
+            if (!is_array($call) || !isset($call['methodName'], $call['params'])
+                || !is_string($call['methodName']) || !is_array($call['params'])
+                || array_values($call['params']) !== $call['params']) {
+                $result = new Error(-32602, 'Invalid method name or parameter list in system.multicall');
+            } elseif ($call['methodName'] === 'system.multicall') {
                 $result = new Error(-32600, 'Recursive calls to system.multicall are forbidden');
             } else {
-                $result = $this->call($method, $params);
+                $result = $this->call($call['methodName'], $call['params']);
             }
             if ($result instanceof Error) {
                 $return[] = [

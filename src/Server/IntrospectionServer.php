@@ -44,6 +44,12 @@ class IntrospectionServer extends Server
             'Returns an array of available methods on this server'
         );
         $this->addCallback(
+            'system.multicall',
+            'this:multiCall',
+            ['array', 'array'],
+            'Runs a list of method calls and returns their results or faults in order'
+        );
+        $this->addCallback(
             'system.methodHelp',
             'this:methodHelp',
             ['string', 'string'],
@@ -70,7 +76,7 @@ class IntrospectionServer extends Server
         // Over-rides default call method, adds signature check
         if (!$this->hasMethod($methodname)) {
             return new Error(-32601,
-                'server error. requested method "' . $this->message->methodName . '" not specified.');
+                'server error. requested method "' . $methodname . '" not specified.');
         }
         $method = $this->callbacks[$methodname];
         $signature = $this->signatures[$methodname];
@@ -79,6 +85,11 @@ class IntrospectionServer extends Server
         // Check the number of arguments
         if (count($args) != count($signature)) {
             return new Error(-32602, 'server error. wrong number of method parameters');
+        }
+
+        if ($method === 'this:multiCall'
+            && (!isset($args[0]) || !is_array($args[0]) || array_values($args[0]) !== $args[0])) {
+            return new Error(-32602, 'server error. expected a list of method calls');
         }
 
         // Check the argument types

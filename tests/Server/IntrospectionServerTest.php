@@ -10,6 +10,45 @@ use PHPUnit\Framework\TestCase;
 
 class IntrospectionServerTest extends TestCase
 {
+    public function testMulticallExposesItsSignatureAndHelp()
+    {
+        $server = new IntrospectionServer();
+        $this->assertSame([['array'], ['array']], $server->call('system.methodSignature', ['system.multicall']));
+        $this->assertNotEmpty($server->call('system.methodHelp', ['system.multicall']));
+    }
+
+    public function testMulticallValidatesEachCallAndContinuesAfterFaults()
+    {
+        $server = new IntrospectionServer();
+        $server->addCallback('wiki.length', 'strlen', ['int', 'string'], 'Page length');
+
+        $results = $server->call('system.multicall', [[
+            ['methodName' => 'wiki.length', 'params' => ['page']],
+            ['methodName' => 'wiki.length', 'params' => [42]],
+            ['methodName' => 'wiki.unknown', 'params' => []],
+            ['methodName' => 'system.multicall', 'params' => []],
+            ['methodName' => 'wiki.length'],
+            ['methodName' => 'wiki.length', 'params' => ['']],
+        ]]);
+
+        $this->assertSame([4], $results[0]);
+        $this->assertSame(-32602, $results[1]['faultCode']);
+        $this->assertSame(-32601, $results[2]['faultCode']);
+        $this->assertStringContainsString('wiki.unknown', $results[2]['faultString']);
+        $this->assertSame(-32600, $results[3]['faultCode']);
+        $this->assertSame(-32602, $results[4]['faultCode']);
+        $this->assertSame([0], $results[5]);
+    }
+
+    public function testMulticallRequiresOneList()
+    {
+        $server = new IntrospectionServer();
+        $this->assertSame([], $server->call('system.multicall', [[]]));
+        foreach ([[], [[], []], ['invalid'], [['methodName' => 'wiki.length', 'params' => []]]] as $args) {
+            $this->assertSame(-32602, $server->call('system.multicall', $args)->code);
+        }
+    }
+
     /** @dataProvider parameterTypes */
     public function testOnlyMatchingTypesReachCallback($type, $valid, $invalid)
     {
