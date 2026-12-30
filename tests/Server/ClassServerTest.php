@@ -2,11 +2,18 @@
 
 namespace IXR\tests\Server;
 
+use IXR\Message\Message;
+use IXR\Request\Request;
 use IXR\Server\ClassServer;
 use PHPUnit\Framework\TestCase;
 
 class PageService
 {
+    public function arguments($args)
+    {
+        return $args;
+    }
+
     public function title($page)
     {
         return strtoupper($page);
@@ -20,6 +27,26 @@ class PageService
 
 class ClassServerTest extends TestCase
 {
+    public function testSystemMethodAcceptsParsedRequestWithoutParameters()
+    {
+        $server = new ClassServer('.', true);
+        $request = new Request('system.listMethods', []);
+        $message = new Message($request->getXml());
+
+        $this->assertTrue($message->parse());
+        $this->assertSame($server->listMethods([]), $server->call($message->methodName, $message->params));
+    }
+
+    public function testObjectMethodPreservesNullAndExplicitEmptyList()
+    {
+        $server = new ClassServer('.', true);
+        $server->registerObject(new PageService(), ['arguments'], 'pages');
+
+        $this->assertNull($server->call('pages.arguments', null));
+        $this->assertSame([], $server->call('pages.arguments', []));
+        $this->assertFalse($server->call('pages.arguments', [false]));
+    }
+
     public function testDefaultPrefixOnlyExposesRegisteredMethods()
     {
         $server = new ClassServer('.', true);
