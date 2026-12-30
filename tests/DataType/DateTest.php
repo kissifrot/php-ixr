@@ -12,7 +12,7 @@ class DateTest extends TestCase
      * @return array
      * @see testParseIso
      */
-    function provideDates()
+    public static function provideDates()
     {
         return [
             // full datetime, different formats
@@ -44,6 +44,7 @@ class DateTest extends TestCase
      * @param mixed $input
      * @param int $expect
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('provideDates')]
     function testParseIso($input, $expect)
     {
         $dt = new Date($input);

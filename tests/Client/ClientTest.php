@@ -1,0 +1,105 @@
+<?php
+
+namespace IXR\tests\Client;
+
+use IXR\Client\Client;
+use IXR\Client\ClientMulticall;
+use IXR\Message\Error;
+use IXR\Message\Message;
+use PHPUnit\Framework\TestCase;
+
+/** @runTestsInSeparateProcesses */
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+class ClientTest extends TestCase
+{
+    public static $request = '';
+    public static $response;
+
+    private function reply($body, $status = '200 OK')
+    {
+        require_once __DIR__ . '/Socket.php';
+        self::$response = "HTTP/1.0 $status\r\nContent-Type: text/xml\r\n\r\n" . $body;
+    }
+
+    private function readRequest()
+    {
+        list($headers, $xml) = explode("\r\n\r\n", self::$request, 2);
+        $lines = explode("\r\n", $headers);
+        $this->assertSame('POST /xmlrpc.php?site=1 HTTP/1.0', $lines[0]);
+        $this->assertContains('Host: blog.example', $lines);
+        $this->assertContains('Content-Type: text/xml', $lines);
+        $this->assertContains('Content-Length: ' . strlen($xml), $lines);
+        $message = new Message($xml);
+        $this->assertTrue($message->parse());
+        $this->assertSame('methodCall', $message->messageType);
+        return $message;
+    }
+
+    // Kalkun, application/plugins/sms_to_wordpress/sms_to_wordpress.php
+    public function testQueryPreservesEmptyArgumentAndUtf8Struct()
+    {
+        $post = [
+            'title' => 'Post from SMS',
+            'description' => "Été & <soleil>\n☀",
+            'post_type' => 'post',
+            'post_status' => 'publish',
+            'mt_keywords' => 'sms,kalkun',
+            'publish' => 1,
+        ];
+        $this->reply('<methodResponse><params><param><value><string>123</string></value></param></params></methodResponse>');
+        $client = new Client('http://blog.example:8080/xmlrpc.php?site=1');
+        $this->assertTrue($client->query('metaWeblog.newPost', '', 'user', 'p&ss', $post));
+        $this->assertFalse($client->isError());
+        $this->assertSame('123', $client->getResponse());
+
+        $request = $this->readRequest();
+        $this->assertSame('metaWeblog.newPost', $request->methodName);
+        $this->assertSame(['', 'user', 'p&ss', $post], $request->params);
+    }
+
+    public function testMulticallPreservesOrderAndArguments()
+    {
+        $this->reply('<methodResponse><params><param><value><array><data/></array></value></param></params></methodResponse>');
+        $client = new ClientMulticall('blog.example', '/xmlrpc.php?site=1', 8080);
+        $client->addCall('wiki.getPage', 'start');
+        $client->addCall('wiki.getVersion');
+        $this->assertTrue($client->query());
+        $request = $this->readRequest();
+        $this->assertSame('system.multicall', $request->methodName);
+        $this->assertSame([[
+            ['methodName' => 'wiki.getPage', 'params' => ['start']],
+            ['methodName' => 'wiki.getVersion', 'params' => []],
+        ]], $request->params);
+    }
+
+    public function testConnectionFailureBeforeSendingRequest()
+    {
+        require_once __DIR__ . '/Socket.php';
+        self::$response = false;
+        $client = new Client('blog.example', '/rpc', 8080, 0);
+        $this->assertFalse($client->query('page.id', 'start'));
+        $this->assertSame(-32300, $client->getError()->code);
+        $this->assertSame('', self::$request);
+    }
+
+    /** @dataProvider failures */
+    #[\PHPUnit\Framework\Attributes\DataProvider('failures')]
+    public function testQueryFailure($status, $body, $code)
+    {
+        $this->reply($body, $status);
+        $client = new Client('http://blog.example:8080/xmlrpc.php');
+        $this->assertFalse($client->query('wp.getUsersBlogs', 'user', 'pass'));
+        $this->assertTrue($client->isError());
+        $this->assertSame($code, $client->getErrorCode());
+        $this->assertNotEmpty($client->getErrorMessage());
+    }
+
+    public static function failures()
+    {
+        return [
+            'HTTP' => ['503 Unavailable', 'Unavailable', -32300],
+            'invalid XML' => ['200 OK', '<methodResponse>', -32700],
+            'XML-RPC fault' => ['200 OK', (new Error(403, 'Invalid credentials'))->getXml(), 403],
+        ];
+    }
+}

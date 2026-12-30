@@ -5,7 +5,7 @@ namespace IXR\tests\Message;
 use IXR\Message\Message;
 use PHPUnit\Framework\TestCase;
 
-class ixr_library_ixr_message_test extends TestCase
+class MessageTest extends TestCase
 {
 
     function testUntypedValue()
@@ -21,7 +21,7 @@ class ixr_library_ixr_message_test extends TestCase
                 </methodCall>';
 
         $ixrmsg = new Message($xml);
-        $ixrmsg->parse();
+        $this->assertTrue($ixrmsg->parse());
 
         $this->assertEquals($ixrmsg->messageType, 'methodCall');
         $this->assertEquals($ixrmsg->methodName, 'wiki.getBackLinks');
@@ -43,7 +43,7 @@ class ixr_library_ixr_message_test extends TestCase
                 </methodCall>';
 
         $ixrmsg = new Message($xml);
-        $ixrmsg->parse();
+        $this->assertTrue($ixrmsg->parse());
 
         $this->assertEquals($ixrmsg->messageType, 'methodCall');
         $this->assertEquals($ixrmsg->methodName, 'wiki.getBackLinks');
@@ -65,7 +65,7 @@ class ixr_library_ixr_message_test extends TestCase
                 </methodCall>';
 
         $ixrmsg = new Message($xml);
-        $ixrmsg->parse();
+        $this->assertTrue($ixrmsg->parse());
 
         $this->assertEquals($ixrmsg->messageType, 'methodCall');
         $this->assertEquals($ixrmsg->methodName, 'wiki.getBackLinks');
@@ -100,11 +100,65 @@ class ixr_library_ixr_message_test extends TestCase
                 </methodCall>';
 
         $ixrmsg = new Message($xml);
-        $ixrmsg->parse();
+        $this->assertTrue($ixrmsg->parse());
 
         $this->assertEquals($ixrmsg->messageType, 'methodCall');
         $this->assertEquals($ixrmsg->methodName, 'wiki.putPage');
         $this->assertEquals($ixrmsg->params, ['start', 'test text   ', ['sum' => 'xmlrpc edit', 'minor' => '1']]);
     }
 
+    public function testLargePageSpansMultipleParserChunks()
+    {
+        $text = str_repeat("é & <wiki>\n", 30000);
+        $request = new \IXR\Request\Request('wiki.putPage', ['start', $text, ['minor' => false]]);
+        $message = new Message($request->getXml());
+
+        $this->assertTrue($message->parse());
+        $this->assertSame(['start', $text, ['minor' => false]], $message->params);
+    }
+
+    public function testNestedResponsePreservesScalarTypes()
+    {
+        $xml = '<methodResponse><params><param><value><array><data>
+            <value><i4>0</i4></value>
+            <value><double>1.5</double></value>
+            <value><boolean>1</boolean></value>
+            <value><boolean>0</boolean></value>
+            <value><string>0</string></value>
+            <value><array><data/></array></value>
+        </data></array></value></param></params></methodResponse>';
+        $message = new Message($xml);
+
+        $this->assertTrue($message->parse());
+        $this->assertSame([[0, 1.5, true, false, '0', []]], $message->params);
+    }
+
+    public function testSimpleDoctypeIsIgnoredButRepeatedDeclarationIsRejected()
+    {
+        $doctype = '<!DOCTYPE methodCall>';
+        $call = '<methodCall><methodName>version</methodName><params/></methodCall>';
+        $message = new Message($doctype . $call);
+        $this->assertTrue($message->parse());
+        $this->assertSame('version', $message->methodName);
+        $this->assertFalse((new Message($doctype))->parse());
+        $this->assertFalse((new Message($doctype . $doctype . $call))->parse());
+    }
+
+    public function testRejectsExcessiveElementCountBeforeParsing()
+    {
+        $xml = '<methodCall><methodName>bulk</methodName><params>'
+            . str_repeat('<param><value><int>1</int></value></param>', 10000)
+            . '</params></methodCall>';
+        $message = new Message($xml);
+        $this->assertFalse($message->parse());
+        $this->assertNull($message->methodName);
+    }
+
+    public function testRejectsEmptyUnexpectedAndIncompleteDocuments()
+    {
+        foreach (['', '<?xml version="1.0"?>', '<html>Unavailable</html>', '<methodCall><params>'] as $xml) {
+            $message = new Message($xml);
+            $this->assertFalse($message->parse(), $xml);
+        }
+    }
 }
