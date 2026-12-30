@@ -5,6 +5,7 @@ namespace IXR\tests\Server;
 use IXR\DataType\Base64;
 use IXR\DataType\Date;
 use IXR\Message\Error;
+use IXR\Message\Message;
 use IXR\Server\IntrospectionServer;
 use PHPUnit\Framework\TestCase;
 
@@ -24,6 +25,37 @@ class IntrospectionServerTest extends TestCase
         $this->assertStringContainsString('unknown', $results[0]['faultString']);
         $this->assertSame(-32601, $results[1]['faultCode']);
         $this->assertSame(['Length'], $results[2]);
+    }
+
+    public function testStructWithSequentialNumericMemberNamesReachesCallback()
+    {
+        $message = new Message('<methodCall><methodName>items.save</methodName>
+            <params><param><value><struct>
+                <member><name>0</name><value><string>first</string></value></member>
+                <member><name>1</name><value><string>second</string></value></member>
+            </struct></value></param></params></methodCall>');
+        $this->assertTrue($message->parse());
+
+        $server = new IntrospectionServer();
+        $server->addCallback('items.save', function (array $items) {
+            return $items;
+        }, ['array', 'struct'], 'Save items');
+
+        $this->assertSame(['first', 'second'], $server->call($message->methodName, $message->params));
+    }
+
+    public function testMulticallRequiresPositionalParamsButAllowsAssociativeArgument()
+    {
+        $server = new IntrospectionServer();
+        $server->addCallback('items.keys', 'array_keys', ['array', 'array'], 'Return keys');
+        $item = ['id' => 42];
+        $results = $server->call('system.multicall', [[
+            ['methodName' => 'items.keys', 'params' => $item],
+            ['methodName' => 'items.keys', 'params' => [$item]],
+        ]]);
+
+        $this->assertSame(-32602, $results[0]['faultCode']);
+        $this->assertSame([['id']], $results[1]);
     }
 
     public function testEmptyContainersMatchBothCompoundTypes()
@@ -105,8 +137,10 @@ class IntrospectionServerTest extends TestCase
     public static function parameterTypes()
     {
         return [
-            'list' => ['array', [1, 2], ['id' => 1]],
-            'struct' => ['struct', ['id' => 1], [1, 2]],
+            'list' => ['array', [1, 2], 42],
+            'struct' => ['struct', ['id' => 1], 42],
+            'associative array' => ['array', ['id' => 1], 'text'],
+            'list as struct' => ['struct', [1, 2], false],
             'scalar as array' => ['array', [], false],
             'scalar as struct' => ['struct', [], 'text'],
             'integer' => ['int', 0, '0'],

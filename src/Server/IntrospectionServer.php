@@ -94,10 +94,9 @@ class IntrospectionServer extends Server
             $type = array_shift($signature);
             switch ($type) {
                 case 'array':
-                    $ok = is_array($arg) && array_values($arg) === $arg;
-                    break;
                 case 'struct':
-                    $ok = is_array($arg) && (!$arg || array_values($arg) !== $arg);
+                    // Decoded structs can have the same keys as lists.
+                    $ok = is_array($arg);
                     break;
                 case 'int':
                 case 'i4':
