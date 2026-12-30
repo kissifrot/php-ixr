@@ -11,6 +11,42 @@ use PHPUnit\Framework\TestCase;
 
 class IntrospectionServerTest extends TestCase
 {
+    public function testUnknownHelpReturnsFaultAndBatchContinues(): void
+    {
+        $server = new IntrospectionServer();
+        $server->addCallback('01', 'strlen', ['int', 'string'], 'Length');
+        $results = $server->call('system.multicall', [[
+            ['methodName' => 'system.methodHelp', 'params' => ['unknown']],
+            ['methodName' => '1', 'params' => ['abc']],
+            ['methodName' => 'system.methodHelp', 'params' => ['01']],
+        ]]);
+
+        $this->assertSame(-32601, $results[0]['faultCode']);
+        $this->assertStringContainsString('unknown', $results[0]['faultString']);
+        $this->assertSame(-32601, $results[1]['faultCode']);
+        $this->assertSame(['Length'], $results[2]);
+    }
+
+    public function testEmptyContainersMatchBothCompoundTypes(): void
+    {
+        $server = new IntrospectionServer();
+        foreach (['array', 'struct'] as $type) {
+            $server->addCallback('echo', function (array $value) {
+                return $value;
+            }, [$type, $type], 'Echo');
+            $this->assertSame([], $server->call('echo', [[]]));
+        }
+    }
+
+    public function testSignatureIncludesFloatAndDateAliases(): void
+    {
+        $server = new IntrospectionServer();
+        $server->addCallback('sample', function () {}, ['float', 'date'], 'Sample');
+        $signature = $server->call('system.methodSignature', ['sample']);
+        $this->assertIsFloat($signature[0]);
+        $this->assertInstanceOf(Date::class, $signature[1]);
+    }
+
     public function testMulticallExposesItsSignatureAndHelp(): void
     {
         $server = new IntrospectionServer();
@@ -101,6 +137,10 @@ class IntrospectionServerTest extends TestCase
     public static function parameterTypes(): array
     {
         return [
+            'list' => ['array', [1, 2], ['id' => 1]],
+            'struct' => ['struct', ['id' => 1], [1, 2]],
+            'scalar as array' => ['array', [], false],
+            'scalar as struct' => ['struct', [], 'text'],
             'integer' => ['int', 0, '0'],
             'i4' => ['i4', -1, 1.5],
             'boolean' => ['boolean', false, 0],

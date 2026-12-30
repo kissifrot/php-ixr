@@ -117,7 +117,8 @@ extension metadata. `multiCall()` accepts a list of structs with `methodName`
 and `params` keys. Each result is a one-element list or a fault struct.
 
 `output()` adds the XML declaration, sends HTTP headers and XML, then exits.
-`error()` does the same for an [Error](#error) or a code and message.
+`error()` does the same for an [Error](#error) or a numeric code with an optional
+message. Omitting the message sends an empty fault string.
 Return an `Error` from a callback to let a batch continue.
 Subclasses can override the protected `call()` dispatcher, `hasMethod()`
 lookup and `setCapabilities()` initialization.
@@ -161,9 +162,9 @@ types and returns the callback result or an [Error](#error).
 
 `methodHelp()` retrieves the registered text. `methodSignature()` returns
 sample values for `string`, `int`, `i4`, `double`, `boolean`, `dateTime.iso8601`,
-`base64`, `array` and `struct`. Use these spellings. The input checker also
-accepts `float` and `date` as aliases but the signature renderer skips them.
-Arrays and structs need application-level validation.
+`base64`, `array` and `struct`. Both the argument checker and `methodSignature()`
+accept `float` as an alias for `double` and `date` for `dateTime.iso8601`.
+An unknown method produces fault -32601 from either introspection method.
 See [introspection](manual.md#introspection) for batch validation and the
 2.0.2 limitation.
 

@@ -90,14 +90,11 @@ class IntrospectionServer extends Server
             return new Error(-32602, 'server error. wrong number of method parameters');
         }
 
-        if ($this->callbacks[$methodName] === 'this:multiCall'
-            && (!\is_array($args[0] ?? null) || !\array_is_list($args[0]))) {
-            return new Error(-32602, 'server error. expected a list of method calls');
-        }
-
         $position = 1;
         foreach ($args as $arg) {
             $valid = match ($signature[$position++]) {
+                'array' => \is_array($arg) && \array_is_list($arg),
+                'struct' => \is_array($arg) && (!$arg || !\array_is_list($arg)),
                 'int', 'i4' => \is_int($arg),
                 'base64', 'string' => \is_string($arg),
                 'boolean' => \is_bool($arg),
@@ -130,9 +127,11 @@ class IntrospectionServer extends Server
                 case 'i4':
                     $return[] = 42;
                     break;
+                case 'float':
                 case 'double':
                     $return[] = 3.1415;
                     break;
+                case 'date':
                 case 'dateTime.iso8601':
                     $return[] = new Date(time());
                     break;
@@ -155,6 +154,9 @@ class IntrospectionServer extends Server
 
     public function methodHelp($method)
     {
+        if (!$this->hasMethod($method)) {
+            return new Error(-32601, \sprintf('server error. requested method "%s" not specified.', $method));
+        }
         return $this->help[$method];
     }
 }

@@ -87,34 +87,44 @@ EOD;
             return new Error(-32601, \sprintf('server error. requested method %s does not exist.', $methodName));
         }
         $method = $this->callbacks[$methodName];
-        // Perform the callback and send the response
+        if ($method === 'this:multiCall') {
+            return $this->dispatchMulticall($args);
+        }
 
         if (\is_array($args) && \count($args) === 1) {
-            // If only one parameter just send that instead of the whole array
             $args = $args[0];
         }
 
-        try {
-            // Are we dealing with a function or a method?
-            if (\is_string($method) && str_starts_with($method, 'this:')) {
-                // It's a class method - check it exists
-                $method = substr($method, 5);
-
-                return $this->$method($args);
-            }
-
-            return call_user_func($method, $args);
-        } catch (\BadFunctionCallException $exception) {
-            return new Error(-32601, \sprintf("server error. requested callable '%s' does not exist.", $method));
+        if (\is_string($method) && str_starts_with($method, 'this:')) {
+            $method = [$this, substr($method, 5)];
+        }
+        if (!\is_callable($method)) {
+            return new Error(-32601, \sprintf('server error. requested method "%s" is not callable.', $methodName));
         }
 
+        try {
+            return call_user_func($method, $args);
+        } catch (\BadFunctionCallException $exception) {
+            return new Error(-32601, \sprintf('server error. requested method "%s" is not callable.', $methodName));
+        }
+    }
+
+    // Validate the outer parameter list before unwrapping a single argument.
+    protected function dispatchMulticall(mixed $args): array|Error
+    {
+        if (!\is_array($args) || \count($args) !== 1
+            || !\is_array($args[0] ?? null) || !\array_is_list($args[0])) {
+            return new Error(-32602, 'server error. expected a list of method calls');
+        }
+
+        return $this->multiCall($args[0]);
     }
 
     public function error(int|Error $error, ?string $message = null): void
     {
         // Accepts either an error object or an error code and message
-        if (null !== $message && !($error instanceof Error)) {
-            $error = new Error($error, $message);
+        if (!($error instanceof Error)) {
+            $error = new Error($error, (string) $message);
         }
         $this->output($error->getXml());
     }

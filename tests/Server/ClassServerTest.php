@@ -14,6 +14,11 @@ class PageService
         return $args;
     }
 
+    private function hidden()
+    {
+        return 'private';
+    }
+
     public function title($page)
     {
         return strtoupper($page);
@@ -75,10 +80,11 @@ class ClassServerTest extends TestCase
         $server = new ClassServer('.', true);
         $server->addMethod('length', 'strlen');
         $server->addMethod('missing', 'ixr_missing_function');
-        $server->registerObject(new PageService(), ['unknown'], 'pages');
+        $server->registerObject(new PageService(), ['unknown', 'hidden'], 'pages');
 
         $this->assertSame(3, $server->call('length', ['abc']));
         $this->assertSame(-32601, $server->call('missing', [])->code);
         $this->assertSame(-32601, $server->call('pages.unknown', [])->code);
+        $this->assertSame(-32601, $server->call('pages.hidden', [])->code);
     }
 }
