@@ -127,6 +127,8 @@ class ClientSSL extends Client
      */
     public function query()
     {
+        $this->resetQueryState();
+
         $args = func_get_args();
         $method = array_shift($args);
         $request = new Request($method, $args);
@@ -205,11 +207,14 @@ class ClientSSL extends Client
         // So, remove everything before the first <
         $contents = substr($contents, strpos($contents, '<'));
 
-        $this->message = new Message($contents);
-        if (!$this->message->parse()) {
+        $message = new Message($contents);
+        if (!$message->parse()) {
             // XML error
             return $this->handleError(-32700, 'parse error. not well formed');
         }
+
+        $this->message = $message;
+
         // Is the message a fault?
         if ($this->message->messageType == 'fault') {
             return $this->handleError($this->message->faultCode, $this->message->faultString);

@@ -35,3 +35,32 @@ This package is published to [Packagist](https://packagist.org/), but if you don
     }
 
 To your `composer.json` file
+
+## Reusing a client
+
+Each call to `query()` clears the previous error and response. Connection settings,
+headers, certificates and queued multicall requests are preserved.
+
+Check the return value of `query()` to determine whether the call succeeded.
+A successful XML-RPC method can itself return `false`.
+
+```php
+if ($client->query('page.exists', 'start')) {
+    $exists = $client->getResponse();
+} else {
+    $error = $client->getError();
+}
+```
+
+After a successful call, `isError()` returns `false` and the error accessors
+return `null`. Before the first call, after a transport failure or when XML
+parsing fails, `getResponse()` returns `null`. A parsed XML-RPC fault remains
+available through `getResponse()` as an array with `faultCode` and `faultString`.
+
+### Custom transports
+
+If your subclass overrides `query()` without calling `parent::query()`, call
+the protected method `$this->resetQueryState()` at the start of each request,
+before any early return. Parse the response into a local `IXR\Message\Message`
+and assign it to `$this->message` only after `parse()` succeeds. Use
+`$this->handleError($code, $message)` to record failures and return `false`.

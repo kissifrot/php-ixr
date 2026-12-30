@@ -11,6 +11,14 @@ use PHPUnit\Framework\TestCase;
 /** @runTestsInSeparateProcesses */
 class ClientSSLTest extends TestCase
 {
+    use QueryStateTests;
+
+    protected function createClient()
+    {
+        require_once __DIR__ . '/Curl.php';
+        return new ClientSSL('https://wiki.example/rpc');
+    }
+
     public static $request;
     public static $response;
 
@@ -60,6 +68,23 @@ class ClientSSLTest extends TestCase
             'client certificate only' => [true, false],
             'client certificate and custom CA' => [true, true],
         ];
+    }
+
+    public function testRetryKeepsTlsConfigurationAndTimeouts()
+    {
+        $client = $this->createClient();
+        $client->setCertificate(__FILE__, __DIR__ . '/Curl.php', 'secret');
+        $client->setCACertificate(__DIR__ . '/Socket.php');
+        $client->setTimeOut(3);
+        $client->setTimeoutIo(15);
+
+        self::$response = false;
+        $this->assertFalse($client->query('ping'));
+        $options = self::$request->options;
+
+        self::$response = self::success('pong');
+        $this->assertTrue($client->query('ping'));
+        $this->assertSame($options, self::$request->options);
     }
 
     public function testHttpsPostWithSeparateTimeouts()

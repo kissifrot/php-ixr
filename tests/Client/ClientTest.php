@@ -12,6 +12,14 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 class ClientTest extends TestCase
 {
+    use QueryStateTests;
+
+    protected function createClient()
+    {
+        require_once __DIR__ . '/Socket.php';
+        return new Client('http://blog.example:8080/rpc');
+    }
+
     public static $request = '';
     public static $response;
 
@@ -70,6 +78,24 @@ class ClientTest extends TestCase
             ['methodName' => 'wiki.getPage', 'params' => ['start']],
             ['methodName' => 'wiki.getVersion', 'params' => []],
         ]], $request->params);
+    }
+
+    public function testMulticallRetryKeepsQueuedCallsAndClearsError()
+    {
+        require_once __DIR__ . '/Socket.php';
+        $client = new ClientMulticall('blog.example', '/xmlrpc.php?site=1', 8080);
+        $client->addCall('wiki.getPage', 'start');
+        self::$response = false;
+        $this->assertFalse($client->query());
+        $this->assertTrue($client->isError());
+
+        self::$response = self::success(
+            '<array><data><value><array><data><value>page</value></data></array></value></data></array>'
+        );
+        $this->assertTrue($client->query());
+        $this->assertFalse($client->isError());
+        $this->assertSame([['page']], $client->getResponse());
+        $this->assertSame([[['methodName' => 'wiki.getPage', 'params' => ['start']]]], $this->readRequest()->params);
     }
 
     public function testConnectionFailureBeforeSendingRequest()
