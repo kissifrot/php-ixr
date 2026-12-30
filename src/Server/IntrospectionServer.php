@@ -44,6 +44,12 @@ class IntrospectionServer extends Server
             'Returns an array of available methods on this server'
         );
         $this->addCallback(
+            'system.multicall',
+            'this:multiCall',
+            ['array', 'array'],
+            'Runs a list of method calls and returns their results or faults in order'
+        );
+        $this->addCallback(
             'system.methodHelp',
             'this:methodHelp',
             ['string', 'string'],
@@ -82,6 +88,11 @@ class IntrospectionServer extends Server
         $signature = $this->signatures[$methodName];
         if (\count($args) !== max(0, \count($signature) - 1)) {
             return new Error(-32602, 'server error. wrong number of method parameters');
+        }
+
+        if ($this->callbacks[$methodName] === 'this:multiCall'
+            && (!\is_array($args[0] ?? null) || !\array_is_list($args[0]))) {
+            return new Error(-32602, 'server error. expected a list of method calls');
         }
 
         $position = 1;

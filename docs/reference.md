@@ -1,4 +1,4 @@
-# Class reference for IXR 2.0.2
+# Class reference for IXR 2.0
 
 [Getting started](README.md) · [Manual](manual.md) · [Original manual index](https://web.archive.org/web/20160112084921/http://scripts.incutio.com/xmlrpc/manual.php)
 
@@ -162,7 +162,8 @@ sample values for `string`, `int`, `i4`, `double`, `boolean`, `dateTime.iso8601`
 `base64`, `array` and `struct`. Use these spellings. The input checker also
 accepts `float` and `date` as aliases but the signature renderer skips them.
 Arrays and structs need application-level validation.
-See [introspection](manual.md#introspection) for the batch limitation.
+See [introspection](manual.md#introspection) for batch validation and the
+2.0.2 limitation.
 
 ## Error
 
