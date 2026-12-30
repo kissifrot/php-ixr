@@ -20,7 +20,7 @@ class PageService
 
 class ClassServerTest extends TestCase
 {
-    public function testDefaultPrefixOnlyExposesRegisteredMethods()
+    public function testDefaultPrefixOnlyExposesRegisteredMethods(): void
     {
         $server = new ClassServer('.', true);
         $service = new PageService();
@@ -31,7 +31,7 @@ class ClassServerTest extends TestCase
         $this->assertSame(-32601, $server->call($prefix . 'join', [])->code);
     }
 
-    public function testAliasWithCustomPrefixAndDelimiter()
+    public function testAliasWithCustomPrefixAndDelimiter(): void
     {
         $server = new ClassServer('/', true);
         $server->registerObject(new PageService(), [['join', 'path']], 'pages');
@@ -41,7 +41,7 @@ class ClassServerTest extends TestCase
         $this->assertContains('pages/path', $server->call('system.listMethods', []));
     }
 
-    public function testFunctionAndMissingCallbacks()
+    public function testFunctionAndMissingCallbacks(): void
     {
         $server = new ClassServer('.', true);
         $server->addMethod('length', 'strlen');

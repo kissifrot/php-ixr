@@ -9,14 +9,11 @@ namespace IXR\DataType;
  */
 class Base64
 {
-    private $data;
-
-    public function __construct($data)
+    public function __construct(private readonly mixed $data)
     {
-        $this->data = $data;
     }
 
-    public function getXml()
+    public function getXml(): string
     {
         return '<base64>' . base64_encode($this->data) . '</base64>';
     }

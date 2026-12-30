@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 class MessageTest extends TestCase
 {
 
-    function testUntypedValue()
+    public function testUntypedValue(): void
     {
         $xml = '<?xml version="1.0" encoding="UTF-8"?>
                 <methodCall>
@@ -23,12 +23,12 @@ class MessageTest extends TestCase
         $ixrmsg = new Message($xml);
         $this->assertTrue($ixrmsg->parse());
 
-        $this->assertEquals($ixrmsg->messageType, 'methodCall');
-        $this->assertEquals($ixrmsg->methodName, 'wiki.getBackLinks');
-        $this->assertEquals($ixrmsg->params, [' change  ']);
+        $this->assertEquals('methodCall', $ixrmsg->messageType);
+        $this->assertEquals('wiki.getBackLinks', $ixrmsg->methodName);
+        $this->assertEquals([' change  '], $ixrmsg->params);
     }
 
-    function testStringValue()
+    public function testStringValue(): void
     {
         $xml = '<?xml version="1.0" encoding="UTF-8"?>
                 <methodCall>
@@ -45,12 +45,12 @@ class MessageTest extends TestCase
         $ixrmsg = new Message($xml);
         $this->assertTrue($ixrmsg->parse());
 
-        $this->assertEquals($ixrmsg->messageType, 'methodCall');
-        $this->assertEquals($ixrmsg->methodName, 'wiki.getBackLinks');
-        $this->assertEquals($ixrmsg->params, [' change  ']);
+        $this->assertEquals('methodCall', $ixrmsg->messageType);
+        $this->assertEquals('wiki.getBackLinks', $ixrmsg->methodName);
+        $this->assertEquals([' change  '], $ixrmsg->params);
     }
 
-    function testEmptyValue()
+    public function testEmptyValue(): void
     {
         $xml = '<?xml version="1.0" encoding="UTF-8"?>
                 <methodCall>
@@ -67,12 +67,12 @@ class MessageTest extends TestCase
         $ixrmsg = new Message($xml);
         $this->assertTrue($ixrmsg->parse());
 
-        $this->assertEquals($ixrmsg->messageType, 'methodCall');
-        $this->assertEquals($ixrmsg->methodName, 'wiki.getBackLinks');
-        $this->assertEquals($ixrmsg->params, ['']);
+        $this->assertEquals('methodCall', $ixrmsg->messageType);
+        $this->assertEquals('wiki.getBackLinks', $ixrmsg->methodName);
+        $this->assertEquals([''], $ixrmsg->params);
     }
 
-    function testStruct()
+    public function testStruct(): void
     {
         $xml = '<?xml version=\'1.0\'?>
                 <methodCall>
@@ -102,12 +102,12 @@ class MessageTest extends TestCase
         $ixrmsg = new Message($xml);
         $this->assertTrue($ixrmsg->parse());
 
-        $this->assertEquals($ixrmsg->messageType, 'methodCall');
-        $this->assertEquals($ixrmsg->methodName, 'wiki.putPage');
-        $this->assertEquals($ixrmsg->params, ['start', 'test text   ', ['sum' => 'xmlrpc edit', 'minor' => '1']]);
+        $this->assertEquals('methodCall', $ixrmsg->messageType);
+        $this->assertEquals('wiki.putPage', $ixrmsg->methodName);
+        $this->assertEquals(['start', 'test text   ', ['sum' => 'xmlrpc edit', 'minor' => '1']], $ixrmsg->params);
     }
 
-    public function testLargePageSpansMultipleParserChunks()
+    public function testLargePageSpansMultipleParserChunks(): void
     {
         $text = str_repeat("é & <wiki>\n", 30000);
         $request = new \IXR\Request\Request('wiki.putPage', ['start', $text, ['minor' => false]]);
@@ -117,13 +117,13 @@ class MessageTest extends TestCase
         $this->assertSame(['start', $text, ['minor' => false]], $message->params);
     }
 
-    public function testNestedResponsePreservesScalarTypes()
+    public function testNestedResponsePreservesScalarTypes(): void
     {
         $xml = '<methodResponse><params><param><value><array><data>
             <value><i4>0</i4></value>
             <value><double>1.5</double></value>
             <value><boolean>1</boolean></value>
-            <value><boolean>0</boolean></value>
+            <value><boolean> 0 </boolean></value>
             <value><string>0</string></value>
             <value><array><data/></array></value>
         </data></array></value></param></params></methodResponse>';
@@ -133,7 +133,7 @@ class MessageTest extends TestCase
         $this->assertSame([[0, 1.5, true, false, '0', []]], $message->params);
     }
 
-    public function testSimpleDoctypeIsIgnoredButRepeatedDeclarationIsRejected()
+    public function testSimpleDoctypeIsIgnoredButRepeatedDeclarationIsRejected(): void
     {
         $doctype = '<!DOCTYPE methodCall>';
         $call = '<methodCall><methodName>version</methodName><params/></methodCall>';
@@ -144,7 +144,7 @@ class MessageTest extends TestCase
         $this->assertFalse((new Message($doctype . $doctype . $call))->parse());
     }
 
-    public function testRejectsExcessiveElementCountBeforeParsing()
+    public function testRejectsExcessiveElementCountBeforeParsing(): void
     {
         $xml = '<methodCall><methodName>bulk</methodName><params>'
             . str_repeat('<param><value><int>1</int></value></param>', 10000)
@@ -154,7 +154,7 @@ class MessageTest extends TestCase
         $this->assertNull($message->methodName);
     }
 
-    public function testRejectsEmptyUnexpectedAndIncompleteDocuments()
+    public function testRejectsEmptyUnexpectedAndIncompleteDocuments(): void
     {
         foreach (['', '<?xml version="1.0"?>', '<html>Unavailable</html>', '<methodCall><params>'] as $xml) {
             $message = new Message($xml);

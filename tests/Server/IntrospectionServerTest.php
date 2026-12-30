@@ -6,12 +6,45 @@ use IXR\DataType\Base64;
 use IXR\DataType\Date;
 use IXR\Message\Error;
 use IXR\Server\IntrospectionServer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class IntrospectionServerTest extends TestCase
 {
-    /** @dataProvider parameterTypes */
-    public function testOnlyMatchingTypesReachCallback($type, $valid, $invalid)
+    public function testSignatureChecksEachArgumentInOrder(): void
+    {
+        $server = new IntrospectionServer();
+        $server->addCallback(
+            'items.update',
+            static fn ($args) => $args,
+            ['array', 'int', 'string', 'boolean'],
+            'Update an item'
+        );
+
+        $args = [0, 'draft', false];
+        $this->assertSame($args, $server->call('items.update', $args));
+        $this->assertSame(-32602, $server->call('items.update', [0, 'draft', 0])->code);
+    }
+
+    public function testStructArgumentReachesCallbackIntact(): void
+    {
+        $server = new IntrospectionServer();
+        $server->addCallback('item.save', static fn ($item) => $item, ['struct', 'struct'], 'Save item');
+        $item = ['id' => 1, 'published' => false];
+        $this->assertSame($item, $server->call('item.save', [$item]));
+    }
+
+    public function testEmptySignatureAcceptsOnlyCallsWithoutArguments(): void
+    {
+        $server = new IntrospectionServer();
+        $server->addCallback('ping', static fn () => 'pong', [], 'Check availability');
+
+        $this->assertSame('pong', $server->call('ping', []));
+        $this->assertSame(-32602, $server->call('ping', [1])->code);
+    }
+
+    #[DataProvider('parameterTypes')]
+    public function testOnlyMatchingTypesReachCallback($type, $valid, $invalid): void
     {
         $server = new IntrospectionServer();
         $calls = [];
@@ -27,7 +60,7 @@ class IntrospectionServerTest extends TestCase
         $this->assertSame([$valid], $calls);
     }
 
-    public static function parameterTypes()
+    public static function parameterTypes(): array
     {
         return [
             'integer' => ['int', 0, '0'],
@@ -42,8 +75,8 @@ class IntrospectionServerTest extends TestCase
         ];
     }
 
-    /** @dataProvider falsyArguments */
-    public function testDirectCallPreservesFalsyArgument($type, $value)
+    #[DataProvider('falsyArguments')]
+    public function testDirectCallPreservesFalsyArgument($type, $value): void
     {
         $server = new IntrospectionServer();
         $server->addCallback('echo', function ($arg) {
@@ -53,7 +86,7 @@ class IntrospectionServerTest extends TestCase
         $this->assertSame($value, $server->call('echo', $value));
     }
 
-    public static function falsyArguments()
+    public static function falsyArguments(): array
     {
         return [
             'false' => ['boolean', false],
@@ -64,20 +97,27 @@ class IntrospectionServerTest extends TestCase
         ];
     }
 
-    public function testNullRepresentsNoParameters()
+    public function testNullRepresentsNoParameters(): void
     {
         $server = new IntrospectionServer();
         $this->assertSame($server->listMethods([]), $server->call('system.listMethods', null));
     }
 
-    public function testWrongArgumentCountReturnsFault()
+    public function testDirectCallToUnknownMethodReturnsFault(): void
+    {
+        $error = (new IntrospectionServer())->call('pages.unknown', []);
+        $this->assertSame(-32601, $error->code);
+        $this->assertStringContainsString('pages.unknown', $error->message);
+    }
+
+    public function testWrongArgumentCountReturnsFault(): void
     {
         $server = new IntrospectionServer();
         $this->assertSame(-32602, $server->call('system.methodHelp', [])->code);
         $this->assertSame(-32602, $server->call('system.methodHelp', ['a', 'b'])->code);
     }
 
-    public function testSignatureDescribesReturnValueThenParameters()
+    public function testSignatureDescribesReturnValueThenParameters(): void
     {
         $server = new IntrospectionServer();
         $types = ['struct', 'string', 'int', 'double', 'boolean', 'dateTime.iso8601', 'base64', 'array'];

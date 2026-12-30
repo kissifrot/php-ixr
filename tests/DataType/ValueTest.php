@@ -9,7 +9,17 @@ use PHPUnit\Framework\TestCase;
 
 class ValueTest extends TestCase
 {
-    public function testObjectWithFloatingPointAndEscapedMemberName()
+    public function testZeroPaddedKeysRoundTripAsStructMembers(): void
+    {
+        $items = ['00' => 'first', '01' => 'second'];
+        $request = new Request('items.update', [$items]);
+        $message = new Message($request->getXml());
+
+        $this->assertTrue($message->parse());
+        $this->assertSame([$items], $message->params);
+    }
+
+    public function testObjectWithFloatingPointAndEscapedMemberName(): void
     {
         $fields = ['price' => 12.5, 'title & subtitle' => 'A < B'];
         $request = new Request('item.save', [(object) $fields]);
@@ -21,7 +31,7 @@ class ValueTest extends TestCase
         $this->assertSame([$fields], $message->params);
     }
 
-    public function testSparseNumericKeysArePreservedAsStructMembers()
+    public function testSparseNumericKeysArePreservedAsStructMembers(): void
     {
         $items = [0 => 'first', 2 => 'third'];
         $request = new Request('items.update', [$items]);
@@ -31,7 +41,7 @@ class ValueTest extends TestCase
         $this->assertSame([$items], $message->params);
     }
 
-    public function testExplicitTypeDistinguishesEmptyStructFromEmptyArray()
+    public function testExplicitTypeDistinguishesEmptyStructFromEmptyArray(): void
     {
         $this->assertStringContainsString('<struct>', (new Value([], 'struct'))->getXml());
         $this->assertStringContainsString('<array>', (new Value([]))->getXml());

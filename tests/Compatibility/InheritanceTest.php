@@ -79,7 +79,7 @@ class InheritanceTest extends TestCase
         }
     }
 
-    public function testOverrideReceivesSingleArgumentAsArray()
+    public function testOverrideReceivesSingleArgumentAsArray(): void
     {
         $request = new IXR_Request('wiki.getPage', ['wiki:start']);
         $response = $this->serve($request->getXml());
@@ -87,7 +87,13 @@ class InheritanceTest extends TestCase
         $this->assertSame([['wiki:start']], $response->params);
     }
 
-    public function testOverrideReturnsFault()
+    public function testCallWithoutParamsPassesEmptyArgumentList(): void
+    {
+        $response = $this->serve('<methodCall><methodName>wiki.getPage</methodName></methodCall>');
+        $this->assertSame([[]], $response->params);
+    }
+
+    public function testOverrideReturnsFault(): void
     {
         $request = new IXR_Request('wiki.putPage', ['wiki:start', 'text']);
         $response = $this->serve($request->getXml());
@@ -96,13 +102,14 @@ class InheritanceTest extends TestCase
         $this->assertSame('Forbidden <wiki.putPage> & private', $response->faultString);
     }
 
-    public function testInvalidRequestsAreRejectedBeforeDispatch()
+    public function testInvalidRequestsAreRejectedBeforeDispatch(): void
     {
         $this->assertSame(-32700, $this->serve('<methodCall>')->faultCode);
+        $this->assertSame(-32600, $this->serve('<methodCall><params/></methodCall>')->faultCode);
         $this->assertSame(-32600, $this->serve('<methodResponse></methodResponse>')->faultCode);
     }
 
-    public function testLegacyClients()
+    public function testLegacyClients(): void
     {
         $client = new IXR_Client('wiki.example', '/lib/exe/xmlrpc.php', 80, 15, 5);
         $this->assertSame(5, $client->getTimeoutIo());
@@ -113,7 +120,7 @@ class InheritanceTest extends TestCase
         $this->assertFalse($multi->isError());
     }
 
-    public function testLegacyServers()
+    public function testLegacyServers(): void
     {
         $server = new IXR_Server(false, false, true);
         $this->assertContains('system.multicall', $server->listMethods([]));
@@ -125,7 +132,7 @@ class InheritanceTest extends TestCase
         $this->assertSame(-32602, $server->call('wiki.length', [42])->code);
     }
 
-    public function testLegacyValuesRoundTripInsideStruct()
+    public function testLegacyValuesRoundTripInsideStruct(): void
     {
         $date = new IXR_Date('2010-08-17T12:23:14+03:00');
         $media = new IXR_Base64("\x00\xff");

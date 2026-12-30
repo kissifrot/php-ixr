@@ -6,15 +6,25 @@ use IXR\Client\ClientSSL;
 use IXR\Exception\ClientException;
 use IXR\Message\Error;
 use IXR\Message\Message;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 
-/** @runTestsInSeparateProcesses */
+#[RunTestsInSeparateProcesses]
 class ClientSSLTest extends TestCase
 {
+    public function testDefaultTimeoutIsDistinctFromExplicitZero(): void
+    {
+        $client = new ClientSSL('https://wiki.example/rpc');
+        $this->assertFalse($client->getTimeOut());
+        $client->setTimeOut(0);
+        $this->assertSame(0, $client->getTimeOut());
+    }
+
     public static $request;
     public static $response;
 
-    public function testHttpsPostWithClientCertificateAndSeparateTimeouts()
+    public function testHttpsPostWithClientCertificateAndSeparateTimeouts(): void
     {
         require __DIR__ . '/Curl.php';
         self::$response = "HTTP/2 200\r\nContent-Type: text/xml\r\n\r\n"
@@ -50,8 +60,21 @@ class ClientSSLTest extends TestCase
         $this->assertSame(['été & hiver'], $message->params);
     }
 
-    /** @dataProvider missingFiles */
-    public function testMissingCertificateFiles($method, $args)
+    public function testHttpsUrlWithoutExplicitPortUsesDefaultHttpsPort(): void
+    {
+        require __DIR__ . '/Curl.php';
+        self::$response = "HTTP/1.1 200 OK\r\n\r\n"
+            . '<methodResponse><params><param><value>ok</value></param></params></methodResponse>';
+        $client = new ClientSSL('https://wiki.example/rpc');
+
+        $this->assertTrue($client->query('ping'));
+        $this->assertSame('https://wiki.example/rpc', self::$request->url);
+        $this->assertArrayNotHasKey(CURLOPT_PORT, self::$request->options);
+        $this->assertArrayNotHasKey(CURLOPT_CONNECTTIMEOUT, self::$request->options);
+    }
+
+    #[DataProvider('missingFiles')]
+    public function testMissingCertificateFiles($method, $args): void
     {
         $client = new ClientSSL('wiki.example', '/rpc');
         $this->expectException(ClientException::class);
@@ -59,7 +82,7 @@ class ClientSSLTest extends TestCase
         $client->$method(...$args);
     }
 
-    public static function missingFiles()
+    public static function missingFiles(): array
     {
         $missing = __DIR__ . '/missing.pem';
         return [
@@ -69,8 +92,8 @@ class ClientSSLTest extends TestCase
         ];
     }
 
-    /** @dataProvider failures */
-    public function testHttpsFailure($response, $code)
+    #[DataProvider('failures')]
+    public function testHttpsFailure($response, $code): void
     {
         require __DIR__ . '/Curl.php';
         self::$response = $response;
@@ -79,7 +102,7 @@ class ClientSSLTest extends TestCase
         $this->assertSame($code, $client->getErrorCode());
     }
 
-    public static function failures()
+    public static function failures(): array
     {
         return [
             'connection failed' => [false, -32300],

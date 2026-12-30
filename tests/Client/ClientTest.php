@@ -6,12 +6,21 @@ use IXR\Client\Client;
 use IXR\Client\ClientMulticall;
 use IXR\Message\Error;
 use IXR\Message\Message;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 
-/** @runTestsInSeparateProcesses */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+#[RunTestsInSeparateProcesses]
 class ClientTest extends TestCase
 {
+    public function testErrorAccessorsBeforeAnyFailure(): void
+    {
+        $client = new Client('http://blog.example/rpc');
+        $this->assertFalse($client->isError());
+        $this->assertNull($client->getErrorCode());
+        $this->assertNull($client->getErrorMessage());
+    }
+
     public static $request = '';
     public static $response;
 
@@ -36,7 +45,7 @@ class ClientTest extends TestCase
     }
 
     // Kalkun, application/plugins/sms_to_wordpress/sms_to_wordpress.php
-    public function testQueryPreservesEmptyArgumentAndUtf8Struct()
+    public function testQueryPreservesEmptyArgumentAndUtf8Struct(): void
     {
         $post = [
             'title' => 'Post from SMS',
@@ -57,7 +66,7 @@ class ClientTest extends TestCase
         $this->assertSame(['', 'user', 'p&ss', $post], $request->params);
     }
 
-    public function testMulticallPreservesOrderAndArguments()
+    public function testMulticallPreservesOrderAndArguments(): void
     {
         $this->reply('<methodResponse><params><param><value><array><data/></array></value></param></params></methodResponse>');
         $client = new ClientMulticall('blog.example', '/xmlrpc.php?site=1', 8080);
@@ -72,7 +81,7 @@ class ClientTest extends TestCase
         ]], $request->params);
     }
 
-    public function testConnectionFailureBeforeSendingRequest()
+    public function testConnectionFailureBeforeSendingRequest(): void
     {
         require_once __DIR__ . '/Socket.php';
         self::$response = false;
@@ -82,9 +91,8 @@ class ClientTest extends TestCase
         $this->assertSame('', self::$request);
     }
 
-    /** @dataProvider failures */
-    #[\PHPUnit\Framework\Attributes\DataProvider('failures')]
-    public function testQueryFailure($status, $body, $code)
+    #[DataProvider('failures')]
+    public function testQueryFailure($status, $body, $code): void
     {
         $this->reply($body, $status);
         $client = new Client('http://blog.example:8080/xmlrpc.php');
@@ -94,7 +102,7 @@ class ClientTest extends TestCase
         $this->assertNotEmpty($client->getErrorMessage());
     }
 
-    public static function failures()
+    public static function failures(): array
     {
         return [
             'HTTP' => ['503 Unavailable', 'Unavailable', -32300],

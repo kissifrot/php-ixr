@@ -14,8 +14,8 @@ use IXR\Message\Error;
 class IntrospectionServer extends Server
 {
 
-    private $signatures;
-    private $help;
+    private array $signatures = [];
+    private array $help = [];
 
     public function __construct()
     {
@@ -51,16 +51,21 @@ class IntrospectionServer extends Server
         );
     }
 
-    public function addCallback($method, $callback, $args, $help)
+    public function addCallback(string $method, string|callable $callback, array $args, string $help): void
     {
         $this->callbacks[$method] = $callback;
-        $this->signatures[$method] = $args;
+        $this->signatures[$method] = \array_values($args);
         $this->help[$method] = $help;
     }
 
-    public function call($methodname, $args)
+    /**
+     * @param array<mixed>|mixed|null $args
+     * @return Error|mixed
+     */
+    #[\Override]
+    public function call(string $methodName, mixed $args): mixed
     {
-        // A request without parameters leaves Message::$params null.
+        // Treat null as an empty parameter list for direct callers.
         if ($args === null) {
             $args = [];
         } elseif (!is_array($args)) {
@@ -68,68 +73,39 @@ class IntrospectionServer extends Server
         }
 
         // Over-rides default call method, adds signature check
-        if (!$this->hasMethod($methodname)) {
+        if (!$this->hasMethod($methodName)) {
             return new Error(-32601,
-                'server error. requested method "' . $this->message->methodName . '" not specified.');
+                \sprintf('server error. requested method "%s" not specified.', $methodName));
         }
-        $method = $this->callbacks[$methodname];
-        $signature = $this->signatures[$methodname];
-        array_shift($signature);
 
-        // Check the number of arguments
-        if (count($args) != count($signature)) {
+        // The first entry, when present, describes the return value.
+        $signature = $this->signatures[$methodName];
+        if (\count($args) !== max(0, \count($signature) - 1)) {
             return new Error(-32602, 'server error. wrong number of method parameters');
         }
 
-        // Check the argument types
-        $ok = true;
-        $argsbackup = $args;
-        for ($i = 0, $j = count($args); $i < $j; $i++) {
-            $arg = array_shift($args);
-            $type = array_shift($signature);
-            switch ($type) {
-                case 'int':
-                case 'i4':
-                    if (is_array($arg) || !is_int($arg)) {
-                        $ok = false;
-                    }
-                    break;
-                case 'base64':
-                case 'string':
-                    if (!is_string($arg)) {
-                        $ok = false;
-                    }
-                    break;
-                case 'boolean':
-                    if ($arg !== false && $arg !== true) {
-                        $ok = false;
-                    }
-                    break;
-                case 'float':
-                case 'double':
-                    if (!is_float($arg)) {
-                        $ok = false;
-                    }
-                    break;
-                case 'date':
-                case 'dateTime.iso8601':
-                    if (!($arg instanceof Date)) {
-                        $ok = false;
-                    }
-                    break;
-            }
-            if (!$ok) {
+        $position = 1;
+        foreach ($args as $arg) {
+            $valid = match ($signature[$position++]) {
+                'int', 'i4' => \is_int($arg),
+                'base64', 'string' => \is_string($arg),
+                'boolean' => \is_bool($arg),
+                'float', 'double' => \is_float($arg),
+                'date', 'dateTime.iso8601' => $arg instanceof Date,
+                default => true,
+            };
+            if (!$valid) {
                 return new Error(-32602, 'server error. invalid method parameters');
             }
         }
-        // It passed the test - run the "real" method call
-        return parent::call($methodname, $argsbackup);
+
+        return parent::call($methodName, $args);
     }
 
-    public function methodSignature($method)
+    public function methodSignature($method): Error|array
     {
         if (!$this->hasMethod($method)) {
-            return new Error(-32601, 'server error. requested method "' . $method . '" not specified.');
+            return new Error(-32601, \sprintf('server error. requested method "%s" not specified.', $method));
         }
         // We should be returning an array of types
         $types = $this->signatures[$method];

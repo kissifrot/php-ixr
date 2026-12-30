@@ -30,7 +30,3 @@ function curl_exec($handle)
 {
     return ClientSSLTest::$response;
 }
-
-function curl_close($handle)
-{
-}
