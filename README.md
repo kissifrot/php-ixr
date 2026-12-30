@@ -1,5 +1,7 @@
 # Incutio XML-RPC library (IXR)
 
+[![PHP CI](https://github.com/kissifrot/php-ixr/actions/workflows/ci.yml/badge.svg?branch=1.x)](https://github.com/kissifrot/php-ixr/actions/workflows/ci.yml?query=branch%3A1.x)
+
 **Note**: _This is a fork of the original Incutio XML-RPC library (IXR) SVN repo hosted on <https://code.google.com/p/php-ixr/>_
 
 All credits go to Incutio.
@@ -62,3 +64,10 @@ before any early return. Parse the response into a local `IXR\Message\Message`
 and assign it to `$this->message` only after `parse()` succeeds and the
 message contains a [single result or a fault](docs/manual.md#results-and-faults).
 Use `$this->handleError($code, $message)` to record failures and return `false`.
+
+## Continuous integration
+
+GitHub Actions runs Composer validation, a dependency audit and PHPUnit on
+PHP 8.3, 8.4, 8.5 and 8.6. The 1.x package still declares PHP 5.4 as its
+minimum. Older versions outside this matrix are untested in CI.
+Each job uses the latest available patch for its PHP series.
