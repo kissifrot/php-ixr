@@ -7,6 +7,62 @@ use PHPUnit\Framework\TestCase;
 
 class MessageTest extends TestCase
 {
+    public function testEmptyAndWhitespaceValuesPreservePositions(): void
+    {
+        $message = new Message('<methodCall><methodName>save</methodName><params>
+            <param><value/></param>
+            <param><value><array><data>
+                <value></value><value>  </value><value>0</value>
+                <value> <int>0</int> </value><value><string/></value>
+                <value><struct><member><name>name</name><value/></member></struct></value>
+            </data></array></value></param>
+            <param><value>last</value></param>
+        </params></methodCall>');
+
+        $this->assertTrue($message->parse());
+        $this->assertSame(['', ['', '  ', '0', 0, '', ['name' => '']], 'last'], $message->params);
+    }
+
+    public function testIncompleteFaultsFailWithoutExposingMissingFields(): void
+    {
+        $code = '<member><name>faultCode</name><value><int>1</int></value></member>';
+        $text = '<member><name>faultString</name><value>Oops</value></member>';
+        $invalid = '<member><name>faultString</name><value><struct/></value></member>';
+        $badCode = '<member><name>faultCode</name><value>unknown</value></member>';
+        foreach (['', $code, $text, $code . $invalid, $badCode . $text] as $members) {
+            $message = new Message('<methodResponse><fault><value><struct>' . $members
+                . '</struct></value></fault></methodResponse>');
+            $this->assertFalse($message->parse());
+        }
+    }
+
+    public function testStandaloneFaultAcceptsNumericStringCodeAndExtraMembers(): void
+    {
+        $message = new Message('<fault><value><struct>
+            <member><name>faultCode</name><value>-42</value></member>
+            <member><name>faultString</name><value/></member>
+            <member><name>detail</name><value>context</value></member>
+        </struct></value></fault>');
+        $this->assertTrue($message->parse());
+        $this->assertSame('fault', $message->messageType);
+        $this->assertSame(-42, $message->faultCode);
+        $this->assertSame('', $message->faultString);
+        $this->assertSame('context', $message->params[0]['detail']);
+    }
+
+    public function testInvalidDatesAndMalformedMembersFailParsing(): void
+    {
+        foreach ([
+            '<dateTime.iso8601>not-a-date</dateTime.iso8601>',
+            '<dateTime.iso8601/>',
+            '<struct><name>orphan</name></struct>',
+            '<struct><member><value>missing name</value></member></struct>',
+        ] as $value) {
+            $message = new Message('<methodResponse><params><param><value>' . $value
+                . '</value></param></params></methodResponse>');
+            $this->assertFalse($message->parse(), $value);
+        }
+    }
 
     public function testUntypedValue(): void
     {

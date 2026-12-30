@@ -54,12 +54,42 @@ trait QueryStateTests
 
     public static function failedResponses(): array
     {
+        $http = "HTTP/1.1 200 OK\r\n\r\n";
+        $fault = $http . '<methodResponse><fault><value><struct>'
+            . '<member><name>faultCode</name><value><int>1</int></value></member>'
+            . '</struct></value></fault></methodResponse>';
+
         return [
+            'echoed request' => [$http . '<methodCall><methodName>read</methodName>'
+                . '<params><param><value>input</value></param></params></methodCall>', -32700],
+            'missing result' => [$http . '<methodResponse><params/></methodResponse>', -32700],
+            'multiple results' => [$http . '<methodResponse><params><param><value>one</value></param>'
+                . '<param><value>two</value></param></params></methodResponse>', -32700],
+            'incomplete fault' => [$fault, -32700],
+            'invalid date' => [self::success('<dateTime.iso8601>not-a-date</dateTime.iso8601>'), -32700],
             'connection failure' => [false, -32300],
             'HTTP error' => ["HTTP/1.1 503 Unavailable\r\n\r\n", -32300],
             // The parser has already read a complete parameter when it detects the missing end tag.
             'truncated XML' => [str_replace('</methodResponse>', '', self::success('partial')), -32700],
         ];
+    }
+
+    public function testEmptyUntypedResultIsAString(): void
+    {
+        $client = $this->createClient();
+        self::$response = self::success('');
+        $this->assertTrue($client->query('read'));
+        $this->assertSame('', $client->getResponse());
+    }
+
+    public function testZeroCodeAndEmptyFaultStringRemainAvailable(): void
+    {
+        $client = $this->createClient();
+        self::$response = "HTTP/1.1 200 OK\r\n\r\n" . (new Error(0, ''))->getXml();
+        $this->assertFalse($client->query('read'));
+        $this->assertSame(0, $client->getErrorCode());
+        $this->assertSame('', $client->getErrorMessage());
+        $this->assertSame(['faultCode' => 0, 'faultString' => ''], $client->getResponse());
     }
 
     public function testFaultReplacesPreviousErrorAndIsClearedOnSuccess(): void
