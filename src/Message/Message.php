@@ -21,6 +21,7 @@ class Message
     private $_value;
     private $_currentTag;
     private $_currentTagContents;
+    private $invalidValue = false;
     // The XML parser
     private $_parser;
 
@@ -75,22 +76,31 @@ class Message
             }
             $part = substr($this->message, 0, $chunk_size);
             $this->message = substr($this->message, $chunk_size);
-            if (!xml_parse($this->_parser, $part, $final)) {
-                return false;
-            }
-            if ($final) {
-                break;
-            }
-        } while (true);
+            $parsed = xml_parse($this->_parser, $part, $final);
+        } while ($parsed && !$this->invalidValue && !$final);
         if (PHP_VERSION_ID < 80000) {
             xml_parser_free($this->_parser);
         }
         unset($this->_parser);
 
-        // Grab the error messages, if any
+        if (!$parsed || $this->invalidValue) {
+            return false;
+        }
+
         if ($this->messageType === 'fault') {
-            $this->faultCode = $this->params[0]['faultCode'];
-            $this->faultString = $this->params[0]['faultString'];
+            if (!isset($this->params[0]) || count($this->params) !== 1 || !is_array($this->params[0])) {
+                return false;
+            }
+            $fault = $this->params[0];
+            if (!isset($fault['faultCode'], $fault['faultString']) || !is_string($fault['faultString'])) {
+                return false;
+            }
+            $code = $fault['faultCode'];
+            if (!is_int($code) && !(is_string($code) && preg_match('/^[+-]?[0-9]+$/D', trim($code)))) {
+                return false;
+            }
+            $this->faultCode = $code;
+            $this->faultString = $fault['faultString'];
         }
         return true;
     }
@@ -115,6 +125,9 @@ class Message
             case 'data':    // data is to all intents and purposes more interesting than array
                 $this->_arraystructstypes[] = 'array';
                 $this->_arraystructs[] = [];
+                break;
+            case 'member':
+                $this->_currentStructName[] = null;
                 break;
             case 'struct':
                 $this->_arraystructstypes[] = 'struct';
@@ -156,13 +169,23 @@ class Message
                 $valueFlag = true;
                 break;
             case 'dateTime.iso8601':
-                $value = new Date(trim($this->_currentTagContents));
+                $date = trim($this->_currentTagContents);
+                if ($date === '') {
+                    $this->invalidValue = true;
+                    break;
+                }
+                try {
+                    $value = new Date($date);
+                } catch (\Exception $exception) {
+                    $this->invalidValue = true;
+                    break;
+                }
                 $valueFlag = true;
                 break;
             case 'value':
-                // "If no type is indicated, the type is string."
-                if (trim($this->_currentTagContents) != '') {
-                    $value = (string)$this->_currentTagContents;
+                // A value without a type tag is a string, even when empty.
+                if ($this->_currentTag === 'value') {
+                    $value = $this->_currentTagContents;
                     $valueFlag = true;
                 }
                 break;
@@ -185,7 +208,11 @@ class Message
                 array_pop($this->_currentStructName);
                 break;
             case 'name':
-                $this->_currentStructName[] = trim($this->_currentTagContents);
+                if (!$this->_currentStructName) {
+                    $this->invalidValue = true;
+                    break;
+                }
+                $this->_currentStructName[count($this->_currentStructName) - 1] = trim($this->_currentTagContents);
                 break;
             case 'methodName':
                 $this->methodName = trim($this->_currentTagContents);
@@ -196,8 +223,12 @@ class Message
             if (count($this->_arraystructs) > 0) {
                 // Add value to struct or array
                 if ($this->_arraystructstypes[count($this->_arraystructstypes) - 1] === 'struct') {
-                    // Add to struct
-                    $this->_arraystructs[count($this->_arraystructs) - 1][$this->_currentStructName[count($this->_currentStructName) - 1]] = $value;
+                    $index = count($this->_currentStructName) - 1;
+                    if (!isset($this->_currentStructName[$index])) {
+                        $this->invalidValue = true;
+                        return;
+                    }
+                    $this->_arraystructs[count($this->_arraystructs) - 1][$this->_currentStructName[$index]] = $value;
                 } else {
                     // Add to array
                     $this->_arraystructs[count($this->_arraystructs) - 1][] = $value;
@@ -207,6 +238,7 @@ class Message
                 $this->params[] = $value;
             }
         }
+        $this->_currentTag = null;
         $this->_currentTagContents = '';
     }
 }

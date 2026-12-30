@@ -98,6 +98,11 @@ class InheritanceTest extends TestCase
 
     public function testInvalidRequestsAreRejectedBeforeDispatch()
     {
+        $this->assertSame(-32600, $this->serve('<methodCall><params/></methodCall>')->faultCode);
+        $invalidDate = '<methodCall><methodName>wiki.getPage</methodName><params><param>'
+            . '<value><dateTime.iso8601>not-a-date</dateTime.iso8601></value></param></params></methodCall>';
+        $this->assertSame(-32700, $this->serve($invalidDate)->faultCode);
+        $this->assertSame(-32600, $this->serve('<methodCall><methodName> </methodName></methodCall>')->faultCode);
         $this->assertSame(-32700, $this->serve('<methodCall>')->faultCode);
         $this->assertSame(-32600, $this->serve('<methodResponse></methodResponse>')->faultCode);
     }

@@ -62,6 +62,15 @@ On success, read `getResponse()`. On failure, inspect `getErrorCode()` and
 | -32601 | Unknown method |
 | -32602 | Invalid parameters |
 
+The built-in clients expect a single result or an XML-RPC fault. A returned
+`methodCall`, a reply with zero or multiple results, an incomplete fault or
+an unparseable date makes `query()` return `false` with code -32700.
+`getResponse()` then returns `null`. A valid fault remains available through
+`getResponse()`, including any extra fields sent by the service.
+
+An empty `<value/>` represents an empty string. Like `false`, `0` and an
+empty array, it is a valid result. Untyped strings retain whitespace.
+
 A service can define its own codes, such as 1001 in the dictionary.
 Since 1.8.9, each query clears the previous result and error.
 See [reusing a client](../README.md#reusing-a-client) for fault responses
