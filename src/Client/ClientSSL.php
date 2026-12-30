@@ -161,9 +161,14 @@ class ClientSSL extends Client
             "Content-length: {$length}"
         ]);
 
-        // Process the SSL certificates, etc. to use
+        // Verify the server independently of client authentication.
+        curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 2);
+        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, true);
+        if ($this->caFile !== false) {
+            curl_setopt($curl, CURLOPT_CAINFO, $this->caFile);
+        }
+
         if ($this->certificateFile !== false) {
-            // We have a certificate file set, so add these to the cURL handler
             curl_setopt($curl, CURLOPT_SSLCERT, $this->certificateFile);
             curl_setopt($curl, CURLOPT_SSLKEY, $this->keyFile);
 
@@ -175,14 +180,6 @@ class ClientSSL extends Client
             // See if we need to give a passphrase
             if ($this->passphrase !== '') {
                 curl_setopt($curl, CURLOPT_SSLCERTPASSWD, $this->passphrase);
-            }
-
-            if ($this->caFile === false) {
-                // Don't verify their certificate, as we don't have a CA to verify against
-                curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
-            } else {
-                // Verify against a CA
-                curl_setopt($curl, CURLOPT_CAINFO, $this->caFile);
             }
         }
 

@@ -8,7 +8,8 @@ use IXR\tests\Client\ClientSSLTest;
 if (!extension_loaded('curl')) {
     foreach ([
         'RETURNTRANSFER', 'CONNECTTIMEOUT', 'TIMEOUT', 'HEADER', 'POST', 'POSTFIELDS',
-        'PORT', 'HTTPHEADER', 'SSLCERT', 'SSLKEY', 'SSLCERTPASSWD', 'CAINFO', 'SSL_VERIFYHOST',
+        'PORT', 'HTTPHEADER', 'SSLCERT', 'SSLKEY', 'SSLCERTPASSWD', 'CAINFO',
+        'SSL_VERIFYHOST', 'SSL_VERIFYPEER',
     ] as $option) {
         define('CURLOPT_' . $option, $option);
     }
