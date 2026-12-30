@@ -31,6 +31,7 @@ class ClientTest extends TestCase
 
     public static $request = '';
     public static $response;
+    public static $writeLimit;
 
     private function reply($body, $status = '200 OK')
     {
@@ -105,6 +106,47 @@ class ClientTest extends TestCase
         $this->assertFalse($client->isError());
         $this->assertSame([['page']], $client->getResponse());
         $this->assertSame([[['methodName' => 'wiki.getPage', 'params' => ['start']]]], $this->readRequest()->params);
+    }
+
+    public function testInvalidStatusLinesAreTransportFailures(): void
+    {
+        $client = $this->createClient();
+        foreach (['200 OK', 'HTTP/1.1 2000', 'HTTP/1.1 101 Switching Protocols'] as $status) {
+            self::$response = str_replace('HTTP/1.1 200 OK', $status, self::success('ignored'));
+            $this->assertFalse($client->query('ping'));
+            $this->assertSame(-32300, $client->getErrorCode());
+        }
+    }
+
+    public function testIncompleteHeadersAreATransportFailure(): void
+    {
+        $client = $this->createClient();
+        self::$response = "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\n";
+        $this->assertFalse($client->query('ping'));
+        $this->assertSame(-32300, $client->getErrorCode());
+    }
+
+    public function testPartialWritesSendTheWholeRequest(): void
+    {
+        $client = $this->createClient();
+        self::$writeLimit = 23;
+        self::$response = self::success('pong');
+        $this->assertTrue($client->query('ping'));
+
+        list($headers, $body) = explode("\r\n\r\n", self::$request, 2);
+        $this->assertStringContainsString('Content-Length: ' . strlen($body), $headers);
+        $message = new Message($body);
+        $this->assertTrue($message->parse());
+        $this->assertSame('ping', $message->methodName);
+    }
+
+    public function testStalledWriteReturnsTransportError(): void
+    {
+        $client = $this->createClient();
+        self::$writeLimit = 0;
+        self::$response = self::success('pong');
+        $this->assertFalse($client->query('ping'));
+        $this->assertSame(-32300, $client->getErrorCode());
     }
 
     public function testConnectionFailureBeforeSendingRequest(): void

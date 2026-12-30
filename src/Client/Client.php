@@ -120,33 +120,56 @@ class Client
         if (null !== $this->timeout_io) {
             stream_set_timeout($fp, $this->timeout_io);
         }
-        fputs($fp, $request);
-        $contents = '';
-        $debugContents = '';
-        $gotFirstLine = false;
-        $gettingHeaders = true;
-        while (!feof($fp)) {
-            $line = fgets($fp, 4096);
-            if (!$gotFirstLine) {
-                // Check line for '200'
-                if (!str_contains($line, '200')) {
-                    return $this->handleError(-32300, 'transport error - HTTP status code was not 200');
+
+        $offset = 0;
+        $requestLength = strlen($request);
+        while ($offset < $requestLength) {
+            $written = fputs($fp, $offset === 0 ? $request : substr($request, $offset, 8192));
+            if ($written === false || $written === 0) {
+                fclose($fp);
+                return $this->handleError(-32300, 'transport error - could not write request');
+            }
+            $offset += $written;
+        }
+
+        // Consume informational responses before checking the final status.
+        $debugHeaders = '';
+        do {
+            $line = fgets($fp);
+            if ($line === false
+                || !preg_match('~^HTTP/[0-9]+(?:\.[0-9]+)?[ \t]+([0-9]{3})(?=[ \t\r\n])~', $line, $matches)) {
+                fclose($fp);
+                return $this->handleError(-32300, 'transport error - invalid HTTP status line');
+            }
+            $status = (int) $matches[1];
+            $interim = $status >= 100 && $status < 200 && $status !== 101;
+            if (!$interim && $status !== 200) {
+                fclose($fp);
+                return $this->handleError(-32300, 'transport error - HTTP status code was not 200');
+            }
+            do {
+                if ($this->debug) {
+                    $debugHeaders .= $line;
                 }
-                $gotFirstLine = true;
-            }
-            if (trim($line) === '') {
-                $gettingHeaders = false;
-            }
-            if (!$gettingHeaders) {
-                // merged from WP #12559 - remove trim
-                $contents .= $line;
-            }
-            if ($this->debug) {
-                $debugContents .= $line;
-            }
+                $line = fgets($fp);
+                if ($line === false) {
+                    fclose($fp);
+                    return $this->handleError(-32300, 'transport error - incomplete HTTP headers');
+                }
+            } while ($line !== "\r\n" && $line !== "\n");
+        } while ($interim);
+
+        $contents = '';
+        while (($line = fgets($fp, 4096)) !== false) {
+            $contents .= $line;
+        }
+        $complete = feof($fp);
+        fclose($fp);
+        if (!$complete) {
+            return $this->handleError(-32300, 'transport error - could not read response');
         }
         if ($this->debug) {
-            echo '<pre class="ixr_response">' . htmlspecialchars($debugContents) . "\n</pre>\n\n";
+            echo '<pre class="ixr_response">' . htmlspecialchars($debugHeaders . "\r\n" . $contents) . "\n</pre>\n\n";
         }
 
         // Now parse what we've got back

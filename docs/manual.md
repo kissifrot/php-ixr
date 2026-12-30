@@ -56,6 +56,12 @@ On success, read `getResponse()`. On failure, inspect `getErrorCode()` and
 | -32601 | Unknown method |
 | -32602 | Invalid parameters |
 
+The clients use the final HTTP status code. A 200 response can have a
+custom reason phrase and headers such as `Link` containing angle brackets.
+A non-200 final status returns transport error -32300 even if the body
+contains the text `200 OK`. The HTTP socket client skips interim responses
+such as `100 Continue` before reading the final status.
+
 The built-in clients expect a single result or an XML-RPC fault. A returned
 `methodCall`, a reply with zero or multiple results, an incomplete fault or
 an unparseable date makes `query()` return `false` with code -32700.
