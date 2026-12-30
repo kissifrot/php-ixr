@@ -60,8 +60,10 @@ class IntrospectionServer extends Server
 
     public function call($methodname, $args)
     {
-        // Make sure it's in an array
-        if ($args && !is_array($args)) {
+        // A request without parameters leaves Message::$params null.
+        if ($args === null) {
+            $args = [];
+        } elseif (!is_array($args)) {
             $args = [$args];
         }
 
