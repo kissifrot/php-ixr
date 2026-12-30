@@ -55,6 +55,10 @@ class ClientSSL extends Client
     public function __construct($server, $path = false, $port = 443, $timeout = false, $timeout_io = null)
     {
         parent::__construct($server, $path, $port, $timeout, $timeout_io);
+        // The 1.x socket client defaults to port 80 for URLs without a port.
+        if (!$path && parse_url($server, PHP_URL_PORT) === null) {
+            $this->port = $port;
+        }
         $this->useragent = 'The Incutio XML-RPC PHP Library for SSL';
 
         // Set class fields
@@ -142,6 +146,9 @@ class ClientSSL extends Client
         //extensions to make the calls, and handle the SSL stuff.
 
         $curl = curl_init('https://' . $this->server . $this->path);
+        if ($curl === false) {
+            return $this->handleError(-32300, 'transport error - could not initialize cURL');
+        }
 
         curl_setopt($curl, CURLOPT_RETURNTRANSFER, 1);
 
@@ -188,25 +195,26 @@ class ClientSSL extends Client
             }
         }
 
-        // Call cURL to do it's stuff and return us the content
         $contents = curl_exec($curl);
-        curl_close($curl);
+        $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $headerSize = curl_getinfo($curl, CURLINFO_HEADER_SIZE);
+        if (PHP_VERSION_ID < 80000) {
+            curl_close($curl);
+        }
 
-        // Check for 200 Code in $contents
-        if (!strstr($contents, '200 OK') && !strstr($contents, 'HTTP/2 200')) {
-            //There was no "200 OK" returned - we failed
+        if ($contents === false || $status !== 200) {
             return $this->handleError(-32300, 'transport error - HTTP status code was not 200');
         }
 
         if ($this->debug) {
             $this->debugOutput('<pre>' . htmlspecialchars($contents) . PHP_EOL . '</pre>');
         }
-        // Now parse what we've got back
-        // Since 20Jun2004 (0.1.1) - We need to remove the headers first
-        // Why I have only just found this, I will never know...
-        // So, remove everything before the first <
-        $contents = substr($contents, strpos($contents, '<'));
 
+        // Skip all header blocks and an optional UTF-8 byte order mark.
+        if (substr($contents, $headerSize, 3) === "\xEF\xBB\xBF") {
+            $headerSize += 3;
+        }
+        $contents = substr($contents, $headerSize);
         $message = new Message($contents);
         if (!$message->parse() || $message->messageType === 'methodCall'
             || !is_array($message->params) || count($message->params) !== 1) {

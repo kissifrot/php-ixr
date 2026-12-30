@@ -22,6 +22,9 @@ function fsockopen($host, $port, &$errno, &$errstr, $timeout = null)
 
 function fputs($stream, $data)
 {
+    if (ClientTest::$writeLimit !== null) {
+        $data = substr($data, 0, ClientTest::$writeLimit);
+    }
     ClientTest::$request .= $data;
 
     return strlen($data);

@@ -14,6 +14,22 @@ trait QueryStateTests
             . "<methodResponse><params><param><value>$value</value></param></params></methodResponse>";
     }
 
+    public function testStatusIsIndependentOfReasonPhraseAndHeaders()
+    {
+        $client = $this->createClient();
+        foreach ([
+            "HTTP/1.1 200 Success\r\n",
+            "HTTP/1.1 200\r\n",
+            "HTTP/1.1 200 OK\r\nLink: <https://example.org/>; rel=alternate\r\n",
+            "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n",
+            "HTTP/1.1 103 Early Hints\r\nLink: </style.css>\r\n\r\nHTTP/1.1 200 OK\r\n",
+        ] as $headers) {
+            self::$response = str_replace("HTTP/1.1 200 OK\r\n", $headers, self::success('pong'));
+            $this->assertTrue($client->query('ping'), $headers);
+            $this->assertSame('pong', $client->getResponse());
+        }
+    }
+
     public function testResponseReflectsOnlyTheLatestSuccess()
     {
         $client = $this->createClient();
@@ -68,6 +84,10 @@ trait QueryStateTests
             'incomplete fault' => [$fault, -32700],
             'invalid date' => [self::success('<dateTime.iso8601>not-a-date</dateTime.iso8601>'), -32700],
             'connection failure' => [false, -32300],
+            'misleading reason' => [str_replace('200 OK', '503 Expected 200 OK', self::success('ignored')), -32300],
+            'misleading header' => [str_replace('200 OK', "503 Error\r\nX-Status: 200 OK", self::success('ignored')), -32300],
+            'misleading body' => [str_replace('200 OK', '503 Error', self::success('HTTP/2 200')), -32300],
+            'interim then failure' => ["HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 503 Error\r\n\r\n", -32300],
             'HTTP error' => ["HTTP/1.1 503 Unavailable\r\n\r\n", -32300],
             // The parser has already read a complete parameter when it detects the missing end tag.
             'truncated XML' => [str_replace('</methodResponse>', '', self::success('partial')), -32700],
