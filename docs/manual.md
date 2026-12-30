@@ -242,10 +242,14 @@ The first signature entry describes the return value. Each remaining entry
 describes one parameter. Before dispatch, the server checks the number and
 types of arguments. A mismatch returns -32602 without calling the handler.
 
-For `array`, pass a list. For `struct`, pass an associative array. IXR checks
-the decoded PHP keys, so a struct with consecutive numeric keys starting at
-zero looks like a list. Both empty containers decode to `[]` and match either
-signature. Validate member names, contents and return values in your own code.
+IXR decodes both `array` and `struct` as PHP arrays. A struct with member
+names `0` and `1` can look exactly like a list after decoding. Both signatures
+therefore accept any PHP array and reject scalars. Validate keys, contents
+and return values in your own code.
+
+`system.multicall` still requires a list of calls and a positional `params`
+list for each call. To pass an associative array as one argument, use
+`'params' => [['id' => 42]]`.
 
 Call `system.methodHelp` with `dictionary.lookup` to retrieve the description.
 An unknown method returns fault -32601.

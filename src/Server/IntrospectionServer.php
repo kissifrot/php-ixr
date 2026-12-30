@@ -93,8 +93,8 @@ class IntrospectionServer extends Server
         $position = 1;
         foreach ($args as $arg) {
             $valid = match ($signature[$position++]) {
-                'array' => \is_array($arg) && \array_is_list($arg),
-                'struct' => \is_array($arg) && (!$arg || !\array_is_list($arg)),
+                // Decoded structs can have the same keys as lists.
+                'array', 'struct' => \is_array($arg),
                 'int', 'i4' => \is_int($arg),
                 'base64', 'string' => \is_string($arg),
                 'boolean' => \is_bool($arg),
